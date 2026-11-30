@@ -117,3 +117,35 @@ test_that("sim_objects and sim_inputs skip figures saved under an object's name"
   expect_s4_class(out$flammableMap, "SpatRaster")
   expect_identical(sim_inputs(m)$file, file.path(dir, "flammableMap.tif"))
 })
+
+test_that("is_figure() recognises figures saved with ragg's devices", {
+  ## SpaDES.core::Plots() records `ragg::agg_png`; the manifest may hold it split
+  ## into package and fun, or whole
+  expect_true(all(is_figure(c(
+    "agg_png",
+    "ragg::agg_png",
+    "agg_jpeg",
+    "agg_tiff",
+    "ragg::agg_webp"
+  ))))
+  expect_true(all(is_figure(c("png", "grDevices::png", "ggsave", "ggplot2::ggsave"))))
+  expect_false(any(is_figure(c("writeRaster", "agg_capture", "agg_record", NA))))
+})
+
+test_that("sim_objects and sim_inputs skip figures saved with ragg", {
+  dir <- withr::local_tempdir()
+  terra::writeRaster(
+    terra::rast(nrows = 2, ncols = 2, vals = 1:4),
+    file.path(dir, "flammableMap.tif")
+  )
+  m <- data.frame(
+    objectName = c("flammableMap", "flammableMap"),
+    file = file.path(dir, c("flammableMap.tif", "flammableMap.png")),
+    saveTime = c(1, 2),
+    fun = c("writeRaster", "agg_png"),
+    package = c("terra", "ragg"),
+    stringsAsFactors = FALSE
+  )
+  expect_identical(sim_inputs(m)$file, file.path(dir, "flammableMap.tif"))
+  expect_s4_class(sim_objects(m)$flammableMap, "SpatRaster")
+})

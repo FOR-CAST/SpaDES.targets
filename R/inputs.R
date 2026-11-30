@@ -113,13 +113,32 @@ translate_load_fun <- function(save_fun) {
   unname(map[as.character(save_fun)])
 }
 
-# Whether each manifest row is a figure: saved by ggplot2::ggsave() or a grDevices
-# device, which is how SpaDES.core::Plots() registers the images it writes.
+# Whether each manifest row is a figure: saved by ggplot2::ggsave(), a grDevices
+# device or a ragg file device, which is how SpaDES.core::Plots() registers the images
+# it writes (it uses ragg's devices for png, jpeg and tiff when ragg is installed).
 is_figure <- function(save_fun) {
   fun <- sub("^.*::", "", as.character(save_fun))
   !is.na(fun) &
     fun %in%
-      c("ggsave", "png", "jpeg", "bmp", "tiff", "pdf", "svg", "cairo_pdf", "cairo_ps", "postscript")
+      c(
+        "ggsave",
+        "png",
+        "jpeg",
+        "bmp",
+        "tiff",
+        "pdf",
+        "svg",
+        "cairo_pdf",
+        "cairo_ps",
+        "postscript",
+        "agg_png",
+        "agg_jpeg",
+        "agg_tiff",
+        "agg_ppm",
+        "agg_webp",
+        "agg_webp_anim",
+        "agg_supertransparent"
+      )
 }
 
 # Resolve a manifest (or a whole extract_outputs() result) and select rows: drop

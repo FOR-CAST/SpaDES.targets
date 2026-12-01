@@ -2,6 +2,19 @@
 
 ## SpaDES.targets (development version)
 
+- [`sim_objects()`](https://github.com/FOR-CAST/SpaDES.targets/reference/sim_objects.md)
+  and
+  [`sim_inputs()`](https://github.com/FOR-CAST/SpaDES.targets/reference/sim_inputs.md)
+  skip figures saved with ragg’s file devices (`agg_png`, `agg_jpeg`,
+  `agg_tiff`, `agg_ppm`, `agg_webp`, `agg_webp_anim`,
+  `agg_supertransparent`), as they skip those saved with `ggsave()` or a
+  grDevices device. SpaDES.core’s `Plots()` now saves png, jpeg and tiff
+  figures with ragg when it is installed and records
+  [`ragg::agg_png`](https://ragg.r-lib.org/reference/agg_png.html) as
+  the saving function, which was not recognised as a figure, so a figure
+  saved under an object’s name could be picked as that object’s latest
+  save. Stage commands do not change, so no targets re-run (0.0.0.9042).
+
 - The memory cap
   [`run_simspades()`](https://github.com/FOR-CAST/SpaDES.targets/reference/run_simspades.md)
   sets for terra (`mem_workers`) now takes the memory limit of the

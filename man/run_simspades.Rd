@@ -167,8 +167,10 @@ directed to \code{out_dir}, then returns the manifest of files it wrote via
 \code{\link[=extract_outputs]{extract_outputs()}} (plus any \code{plain} in-memory objects). The \code{simList}
 itself is never returned or serialized. During the run, GDAL's write time in
 GeoPackages is fixed, as in \code{\link[=write_spatial]{write_spatial()}}, so a re-run on the same data
-writes the same files, and terra's memory limit and GDAL's block cache are
-capped (\code{mem_workers}, \code{gdal_cache_mb}). Both are process-wide, so the values
-they had are put back when the run ends, whether it succeeds or fails: a crew
-worker does not carry one stage's caps into the next stage it runs.
+writes the same files, terra's memory limit and GDAL's block cache are capped
+(\code{mem_workers}, \code{gdal_cache_mb}), and terra writes its temporary files to the
+run's scratch subdirectory (\code{paths$scratchPath}). These settings are
+process-wide, so the values they had are put back when the run ends, whether
+it succeeds or fails: a crew worker does not carry one stage's settings into
+the next stage it runs.
 }

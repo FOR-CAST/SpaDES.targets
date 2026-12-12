@@ -7,10 +7,12 @@
 #' [extract_outputs()] (plus any `plain` in-memory objects). The `simList`
 #' itself is never returned or serialized. During the run, GDAL's write time in
 #' GeoPackages is fixed, as in [write_spatial()], so a re-run on the same data
-#' writes the same files, and terra's memory limit and GDAL's block cache are
-#' capped (`mem_workers`, `gdal_cache_mb`). Both are process-wide, so the values
-#' they had are put back when the run ends, whether it succeeds or fails: a crew
-#' worker does not carry one stage's caps into the next stage it runs.
+#' writes the same files, terra's memory limit and GDAL's block cache are capped
+#' (`mem_workers`, `gdal_cache_mb`), and terra writes its temporary files to the
+#' run's scratch subdirectory (`paths$scratchPath`). These settings are
+#' process-wide, so the values they had are put back when the run ends, whether
+#' it succeeds or fails: a crew worker does not carry one stage's settings into
+#' the next stage it runs.
 #'
 #' @param modules Character vector (or list) of module names.
 #' @param objects Named `list` of in-memory objects passed to
@@ -215,16 +217,12 @@ run_simspades <- function(
   ## can far exceed total RAM (the OOM that SIGKILLed concurrent mainSim reps). Lower each
   ## worker's `memmax` to `mem_frac` * this node's RAM / `mem_workers`, lower GDAL's block
   ## cache to `gdal_cache_mb`, and point terra's scratch at the fast per-run subdir so any
-  ## spill is local NVMe, not NFS. The memory settings are put back when the run ends.
+  ## spill is local NVMe, not NFS. All three are put back when the run ends.
   local_memory_caps(
     mem_workers = mem_workers,
     mem_frac = mem_frac,
     gdal_cache_mb = gdal_cache_mb,
     tempdir = scratch_run
-  )
-  on.exit(
-    if (!is.null(scratch_run)) try(terra::terraOptions(tempdir = tempdir()), silent = TRUE),
-    add = TRUE
   )
   ok <- FALSE
   on.exit(finalize_scratch(scratch_run, ok), add = TRUE)
@@ -427,9 +425,11 @@ with_run_logging <- function(fn, log_file) {
   )
 }
 
-# Cap terra's memmax (cap_terra_memory()) and GDAL's block cache (cap_gdal_cache()) until `envir`
-# ends, then put back the values they had. Both are process-wide, so without this a crew worker
-# would keep one stage's caps for every stage it ran next.
+# Cap terra's memmax and point its temporary files at `tempdir` (cap_terra_memory()), and cap
+# GDAL's block cache (cap_gdal_cache()), until `envir` ends; then put back the values they had.
+# All three are process-wide, so without this a crew worker would keep one stage's settings for
+# every stage it ran next (terra's tempdir used to be reset to R's tempdir(), dropping one the
+# worker had chosen).
 local_memory_caps <- function(
   mem_workers,
   mem_frac,
@@ -437,12 +437,16 @@ local_memory_caps <- function(
   tempdir = NULL,
   envir = parent.frame()
 ) {
-  old_memmax <- terra::terraOptions(print = FALSE)$memmax
+  old <- terra::terraOptions(print = FALSE)
   old_cache <- terra::gdalCache()
   withr::defer(
     {
-      try(terra::terraOptions(memmax = old_memmax), silent = TRUE)
+      try(terra::terraOptions(memmax = old$memmax), silent = TRUE)
       try(terra::gdalCache(old_cache), silent = TRUE)
+      ## terra refuses, with a warning, a tempdir that no longer exists
+      if (length(old$tempdir) == 1L && dir.exists(old$tempdir)) {
+        try(terra::terraOptions(tempdir = old$tempdir), silent = TRUE)
+      }
     },
     envir = envir
   )

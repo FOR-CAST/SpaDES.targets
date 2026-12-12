@@ -479,6 +479,41 @@ test_that("run_simspades restores terra's memmax and GDAL's cache after a failed
   expect_equal(terra::gdalCache(), 2048)
 })
 
+test_that("run_simspades points terra at the run's scratch, then back to the tempdir it had", {
+  ## terra's tempdir is process-wide: setting it to R's tempdir() after the run dropped one the
+  ## worker had chosen, such as a fast local disk, for every stage it ran next
+  old <- terra::terraOptions(print = FALSE)$tempdir
+  withr::defer(terra::terraOptions(tempdir = old))
+  own <- withr::local_tempdir()
+  terra::terraOptions(tempdir = own)
+  base <- withr::local_tempdir()
+  testthat::local_mocked_bindings(extract_outputs = function(...) list())
+
+  for (fail in c(FALSE, TRUE)) {
+    seen <- NULL
+    testthat::local_mocked_bindings(
+      simInitAndSpades = function(..., paths) {
+        seen <<- c(scratch = paths$scratchPath, terra = terra::terraOptions(print = FALSE)$tempdir)
+        if (fail) {
+          stop("boom")
+        }
+        list()
+      },
+      .package = "SpaDES.core"
+    )
+    try(
+      run_simspades(
+        modules = "m",
+        out_dir = withr::local_tempdir(),
+        paths = list(scratchPath = base)
+      ),
+      silent = TRUE
+    )
+    expect_identical(seen[["terra"]], seen[["scratch"]])
+    expect_identical(terra::terraOptions(print = FALSE)$tempdir, own)
+  }
+})
+
 test_that("run_simspades leaves terra's memmax alone without mem_workers", {
   local_memory_settings(memmax = 16, gdal_cache_mb = 2048)
   expect_equal(memory_during_run()[["memmax"]], 16)

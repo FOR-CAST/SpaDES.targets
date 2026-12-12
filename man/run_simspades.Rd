@@ -21,6 +21,7 @@ run_simspades(
   scratch_retain_days = 7,
   mem_workers = NULL,
   mem_frac = 0.5,
+  gdal_cache_mb = getOption("SpaDES.targets.gdal_cache_mb", 512),
   fingerprint = NULL,
   .options = list(),
   setup = NULL,
@@ -105,13 +106,27 @@ scratch never becomes long-term storage. \code{Inf} disables the sweep.}
 memory, or under a scheduler such as SLURM, sharing one job's memory limit.
 When set, terra's per-process memory is capped at \verb{mem_max = mem_frac * (this node's RAM, or the job's limit) / mem_workers} GB so that concurrent workers do
 not collectively OOM the node or the job (terra's default \code{memfrac} is a
-per-process fraction of RAM with no cross-worker coordination). \code{NULL}
-(default) leaves terra at its defaults.}
+per-process fraction of RAM with no cross-worker coordination). The cap only
+ever lowers terra's \code{memmax}: a lower limit already in place, such as terra's
+own default (16 GB in terra 1.9-50), is kept. \code{NULL} (default) leaves terra at
+its defaults.}
 
 \item{mem_frac}{Numeric in (0, 1]; the fraction of the node's RAM (or the job's
 limit) that all its workers' terra memory may collectively use (default 0.5,
 leaving headroom for the OS, non-terra R memory, and co-tenant processes). Only
 used when \code{mem_workers} is set.}
+
+\item{gdal_cache_mb}{Size, in MB, to which GDAL's block cache
+(\code{\link[terra:gdalCache]{terra::gdalCache()}}) is lowered for the run; a smaller cache already set is
+kept. GDAL's default is 5\% of RAM in each process (25-50 GB on a large node),
+and cropping a GeoTIFF stored one full row per block keeps every row the crop
+reads in that cache: in LandWeb, a crop of the Canada-wide SCANFI land cover to
+one study area read 16 GB of rows into it. The cache only holds copies of
+blocks read from files, so its size changes memory use and speed, not
+results. Defaults to \code{getOption("SpaDES.targets.gdal_cache_mb", 512)}, read
+when the stage runs, in the process that runs it: set the option where crew
+workers read it, such as the project's \code{.Rprofile}. \code{Inf} or \code{NULL} leaves the
+cache as it is.}
 
 \item{fingerprint}{Not used by the run. \code{\link[=tar_simspades]{tar_simspades()}} places the stage's
 \code{\link[=stage_fingerprint]{stage_fingerprint()}} here so that \code{targets}, which hashes the command, re-runs
@@ -152,5 +167,8 @@ directed to \code{out_dir}, then returns the manifest of files it wrote via
 \code{\link[=extract_outputs]{extract_outputs()}} (plus any \code{plain} in-memory objects). The \code{simList}
 itself is never returned or serialized. During the run, GDAL's write time in
 GeoPackages is fixed, as in \code{\link[=write_spatial]{write_spatial()}}, so a re-run on the same data
-writes the same files.
+writes the same files, and terra's memory limit and GDAL's block cache are
+capped (\code{mem_workers}, \code{gdal_cache_mb}). Both are process-wide, so the values
+they had are put back when the run ends, whether it succeeds or fails: a crew
+worker does not carry one stage's caps into the next stage it runs.
 }

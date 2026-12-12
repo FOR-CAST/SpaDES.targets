@@ -372,17 +372,146 @@ test_that("node_ram_gb falls back to physical memory, and is NA when nothing is 
   expect_identical(node_ram_gb(withr::local_tempdir()), NA_real_)
 })
 
-test_that("cap_terra_memory caps terra memmax at mem_frac * RAM / mem_workers", {
-  skip_if_not_installed("terra")
-  ram <- node_ram_gb()
-  skip_if(is.na(ram))
-  withr::defer(try(terra::terraOptions(memmax = -1), silent = TRUE)) # -1 = no cap (terra default)
-  mm <- cap_terra_memory(mem_workers = 4L, mem_frac = 0.5)
-  expect_equal(mm, max(1, 0.5 * ram / 4))
+## Set terra's memmax (GB) and GDAL's block cache (MB) when given, and put back the values they had
+## when `env` ends: both are process-wide, so a test must not leave them to the next.
+local_memory_settings <- function(memmax = NULL, gdal_cache_mb = NULL, env = parent.frame()) {
+  old_memmax <- terra::terraOptions(print = FALSE)$memmax
+  old_cache <- terra::gdalCache()
+  withr::defer(
+    {
+      terra::terraOptions(memmax = old_memmax)
+      terra::gdalCache(old_cache)
+    },
+    envir = env
+  )
+  if (!is.null(memmax)) {
+    terra::terraOptions(memmax = memmax)
+  }
+  if (!is.null(gdal_cache_mb)) {
+    terra::gdalCache(gdal_cache_mb)
+  }
+  invisible()
+}
+
+memmax_now <- function() terra::terraOptions(print = FALSE)$memmax
+
+test_that("cap_terra_memory lowers terra's memmax to mem_frac * RAM / mem_workers", {
+  local_memory_settings(memmax = 16)
+  testthat::local_mocked_bindings(node_ram_gb = function(...) 64)
+  expect_equal(cap_terra_memory(mem_workers = 4L, mem_frac = 0.5), 8)
+  expect_equal(memmax_now(), 8)
+})
+
+test_that("cap_terra_memory never raises terra's memmax", {
+  ## mainSim's 15 workers on a 976 GB node: 0.5 * 976 / 15 = 32.5 GB, twice terra's default 16 GB
+  local_memory_settings(memmax = 16)
+  testthat::local_mocked_bindings(node_ram_gb = function(...) 976)
+  expect_equal(cap_terra_memory(mem_workers = 15L, mem_frac = 0.5), 16)
+  expect_equal(memmax_now(), 16)
+})
+
+test_that("cap_terra_memory caps a memmax that terra leaves unlimited", {
+  local_memory_settings(memmax = -1) # terra reports no limit as -1
+  testthat::local_mocked_bindings(node_ram_gb = function(...) 64)
+  expect_equal(cap_terra_memory(mem_workers = 4L, mem_frac = 0.5), 8)
+  expect_equal(memmax_now(), 8)
 })
 
 test_that("cap_terra_memory is a no-op when mem_workers is NULL", {
+  local_memory_settings(memmax = 16)
   expect_null(cap_terra_memory(mem_workers = NULL))
+  expect_equal(memmax_now(), 16)
+})
+
+test_that("cap_gdal_cache lowers GDAL's block cache, never raising it", {
+  local_memory_settings(gdal_cache_mb = 2048)
+  expect_equal(cap_gdal_cache(512), 512)
+  expect_equal(terra::gdalCache(), 512)
+  terra::gdalCache(256)
+  expect_equal(cap_gdal_cache(512), 256)
+  expect_equal(terra::gdalCache(), 256)
+})
+
+test_that("cap_gdal_cache leaves the cache as it is for NULL or Inf", {
+  local_memory_settings(gdal_cache_mb = 2048)
+  cap_gdal_cache(NULL)
+  expect_equal(terra::gdalCache(), 2048)
+  cap_gdal_cache(Inf)
+  expect_equal(terra::gdalCache(), 2048)
+})
+
+## run_simspades() with SpaDES.core mocked, returning terra's memmax and GDAL's cache size as the
+## simulation saw them
+memory_during_run <- function(..., fail = FALSE) {
+  seen <- NULL
+  testthat::local_mocked_bindings(
+    simInitAndSpades = function(...) {
+      seen <<- c(memmax = memmax_now(), gdal_cache_mb = terra::gdalCache())
+      if (fail) {
+        stop("boom")
+      }
+      list()
+    },
+    .package = "SpaDES.core"
+  )
+  testthat::local_mocked_bindings(extract_outputs = function(...) list())
+  try(run_simspades(modules = "m", out_dir = withr::local_tempdir(), ...), silent = TRUE)
+  seen
+}
+
+test_that("run_simspades caps terra's memmax and GDAL's cache for the run only", {
+  local_memory_settings(memmax = 16, gdal_cache_mb = 2048)
+  withr::local_options(SpaDES.targets.gdal_cache_mb = NULL)
+  testthat::local_mocked_bindings(node_ram_gb = function(...) 64)
+
+  expect_equal(memory_during_run(mem_workers = 4L), c(memmax = 8, gdal_cache_mb = 512))
+  expect_equal(memmax_now(), 16)
+  expect_equal(terra::gdalCache(), 2048)
+})
+
+test_that("run_simspades restores terra's memmax and GDAL's cache after a failed run", {
+  local_memory_settings(memmax = 16, gdal_cache_mb = 2048)
+  withr::local_options(SpaDES.targets.gdal_cache_mb = NULL)
+  testthat::local_mocked_bindings(node_ram_gb = function(...) 64)
+
+  expect_equal(memory_during_run(mem_workers = 4L, fail = TRUE), c(memmax = 8, gdal_cache_mb = 512))
+  expect_equal(memmax_now(), 16)
+  expect_equal(terra::gdalCache(), 2048)
+})
+
+test_that("run_simspades leaves terra's memmax alone without mem_workers", {
+  local_memory_settings(memmax = 16, gdal_cache_mb = 2048)
+  expect_equal(memory_during_run()[["memmax"]], 16)
+})
+
+test_that("run_simspades takes the GDAL cache cap from its argument, or the option at run time", {
+  local_memory_settings(gdal_cache_mb = 4096)
+  withr::local_options(SpaDES.targets.gdal_cache_mb = 1024)
+
+  expect_equal(memory_during_run()[["gdal_cache_mb"]], 1024)
+  expect_equal(memory_during_run(gdal_cache_mb = 300)[["gdal_cache_mb"]], 300)
+  expect_equal(memory_during_run(gdal_cache_mb = Inf)[["gdal_cache_mb"]], 4096)
+  expect_equal(terra::gdalCache(), 4096)
+})
+
+test_that("run_simspades refuses a GDAL cache cap that is not one positive number", {
+  for (bad in list(0, -1, "512", c(256, 512), NA_real_)) {
+    expect_error(
+      run_simspades(modules = "m", gdal_cache_mb = bad),
+      "must be a single positive number"
+    )
+  }
+})
+
+test_that("launcher = 'callr' hands the subprocess the GDAL cache cap this process resolved", {
+  withr::local_options(SpaDES.targets.gdal_cache_mb = 1024)
+  seen <- NULL
+  testthat::local_mocked_bindings(run_in_subprocess = function(args, renv_profile) {
+    seen <<- args
+    "manifest"
+  })
+  run_simspades(modules = "m", out_dir = "o", launcher = "callr")
+  expect_identical(seen$gdal_cache_mb, 1024)
 })
 
 test_that("run_simspades runs with scalar debug = 1 + creates the log dir when log_file set", {

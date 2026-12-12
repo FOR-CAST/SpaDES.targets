@@ -164,6 +164,23 @@ test_that("setup, launcher and renv_profile are spliced into the command when se
   expect_true("drive_login" %in% tl[[1]]$deps)
 })
 
+test_that("gdal_cache_mb enters the command only when set, whatever the option says", {
+  ## run_simspades() reads the option at run time; baked into the command, a new value would re-run
+  ## every stage
+  cmd <- function(...) {
+    paste(
+      deparse(tar_simspades("preamble", modules = "LandWeb_preamble", ...)[[1]]$command$expr),
+      collapse = " "
+    )
+  }
+  withr::local_options(SpaDES.targets.gdal_cache_mb = NULL)
+  default <- cmd()
+  expect_no_match(default, "gdal_cache_mb")
+  withr::local_options(SpaDES.targets.gdal_cache_mb = 1024)
+  expect_identical(cmd(), default)
+  expect_match(cmd(gdal_cache_mb = 256), "gdal_cache_mb = 256")
+})
+
 test_that("setup must be quoted", {
   expect_error(tar_simspades("s", modules = "m", setup = function() NULL), "quoted")
 })

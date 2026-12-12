@@ -16,8 +16,8 @@
 #' `files` dependency), feeding them to their own `simInit` through `inputs`.
 #' No `simList` ever crosses a target boundary.
 #'
-#' `setup`, `launcher` and `renv_profile` enter the command only when set, so a
-#' stage that leaves them at their defaults keeps the same command.
+#' `setup`, `launcher`, `renv_profile` and `gdal_cache_mb` enter the command only
+#' when set, so a stage that leaves them at their defaults keeps the same command.
 #'
 #' @param name Character scalar; the primary target's name.
 #' @param modules Character vector (or list) of module names for this stage.
@@ -68,6 +68,11 @@
 #'   `getOption("SpaDES.targets.mem_workers")` so a pipeline can set it once for
 #'   every stage; `NULL` leaves terra at its defaults. Resolved at pipeline
 #'   definition time and baked into each stage's command.
+#' @param gdal_cache_mb Passed to [run_simspades()]: the size in MB to which GDAL's
+#'   block cache is lowered for the run. `NULL` (default) leaves it out of the
+#'   command, so [run_simspades()] reads `getOption("SpaDES.targets.gdal_cache_mb",
+#'   512)` when the stage runs, and changing the option re-runs nothing. A value
+#'   given here is baked into the stage's command.
 #' @param fingerprint Whether to make the stage re-run when its code changes.
 #'   `FALSE` (default, via `getOption("SpaDES.targets.fingerprint", FALSE)`)
 #'   leaves the command exactly as before: it names its modules only as strings,
@@ -130,6 +135,7 @@ tar_simspades <- function(
   iteration = NULL,
   mem_workers = getOption("SpaDES.targets.mem_workers", NULL),
   mem_frac = getOption("SpaDES.targets.mem_frac", 0.5),
+  gdal_cache_mb = NULL,
   fingerprint = getOption("SpaDES.targets.fingerprint", FALSE),
   fingerprint_modules = NULL,
   .options = list(),
@@ -179,6 +185,11 @@ tar_simspades <- function(
   }
   if (!is.null(renv_profile)) {
     command$renv_profile <- renv_profile
+  }
+  ## left out at NULL, so run_simspades() reads the option at run time
+  if (!is.null(gdal_cache_mb)) {
+    check_gdal_cache_mb(gdal_cache_mb)
+    command$gdal_cache_mb <- gdal_cache_mb
   }
   files_command <- bquote(.(as.symbol(name))[["files"]])
   if (is.null(pattern)) {

@@ -7,7 +7,10 @@
 #' [extract_outputs()] (plus any `plain` in-memory objects). The `simList`
 #' itself is never returned or serialized. During the run, GDAL's write time in
 #' GeoPackages is fixed, as in [write_spatial()], so a re-run on the same data
-#' writes the same files.
+#' writes the same files, and terra's memory limit and GDAL's block cache are
+#' capped (`mem_workers`, `gdal_cache_mb`). Both are process-wide, so the values
+#' they had are put back when the run ends, whether it succeeds or fails: a crew
+#' worker does not carry one stage's caps into the next stage it runs.
 #'
 #' @param modules Character vector (or list) of module names.
 #' @param objects Named `list` of in-memory objects passed to
@@ -72,12 +75,25 @@
 #'   When set, terra's per-process memory is capped at `mem_max = mem_frac * (this
 #'   node's RAM, or the job's limit) / mem_workers` GB so that concurrent workers do
 #'   not collectively OOM the node or the job (terra's default `memfrac` is a
-#'   per-process fraction of RAM with no cross-worker coordination). `NULL`
-#'   (default) leaves terra at its defaults.
+#'   per-process fraction of RAM with no cross-worker coordination). The cap only
+#'   ever lowers terra's `memmax`: a lower limit already in place, such as terra's
+#'   own default (16 GB in terra 1.9-50), is kept. `NULL` (default) leaves terra at
+#'   its defaults.
 #' @param mem_frac Numeric in (0, 1]; the fraction of the node's RAM (or the job's
 #'   limit) that all its workers' terra memory may collectively use (default 0.5,
 #'   leaving headroom for the OS, non-terra R memory, and co-tenant processes). Only
 #'   used when `mem_workers` is set.
+#' @param gdal_cache_mb Size, in MB, to which GDAL's block cache
+#'   ([terra::gdalCache()]) is lowered for the run; a smaller cache already set is
+#'   kept. GDAL's default is 5% of RAM in each process (25-50 GB on a large node),
+#'   and cropping a GeoTIFF stored one full row per block keeps every row the crop
+#'   reads in that cache: in LandWeb, a crop of the Canada-wide SCANFI land cover to
+#'   one study area read 16 GB of rows into it. The cache only holds copies of
+#'   blocks read from files, so its size changes memory use and speed, not
+#'   results. Defaults to `getOption("SpaDES.targets.gdal_cache_mb", 512)`, read
+#'   when the stage runs, in the process that runs it: set the option where crew
+#'   workers read it, such as the project's `.Rprofile`. `Inf` or `NULL` leaves the
+#'   cache as it is.
 #' @param fingerprint Not used by the run. [tar_simspades()] places the stage's
 #'   [stage_fingerprint()] here so that `targets`, which hashes the command, re-runs
 #'   the stage when its module code or companion packages change.
@@ -120,6 +136,7 @@ run_simspades <- function(
   scratch_retain_days = 7,
   mem_workers = NULL,
   mem_frac = 0.5,
+  gdal_cache_mb = getOption("SpaDES.targets.gdal_cache_mb", 512),
   fingerprint = NULL,
   .options = list(),
   setup = NULL,
@@ -130,6 +147,7 @@ run_simspades <- function(
   if (!is.null(setup) && !is.function(setup)) {
     stop("`setup` must be a function or NULL.", call. = FALSE)
   }
+  check_gdal_cache_mb(gdal_cache_mb)
   if (identical(launcher, "callr")) {
     ## every argument but these three, which do not apply to the run itself
     args <- list(
@@ -149,6 +167,8 @@ run_simspades <- function(
       scratch_retain_days = scratch_retain_days,
       mem_workers = mem_workers,
       mem_frac = mem_frac,
+      ## the value resolved here, from this process's option if not given
+      gdal_cache_mb = gdal_cache_mb,
       .options = .options,
       setup = setup
     )
@@ -192,10 +212,16 @@ run_simspades <- function(
   ## Bound terra's per-process memory so N concurrent crew workers on one node don't
   ## collectively OOM it. terra's default `memfrac` (0.6) is a fraction of RAM applied
   ## PER PROCESS with no cross-worker coordination, so N workers each hoarding rasters
-  ## can far exceed total RAM (the OOM that SIGKILLed concurrent mainSim reps). Give each
-  ## worker an absolute `memmax` = `mem_frac` * this node's RAM / `mem_workers`, and point
-  ## terra's scratch at the fast per-run subdir so any spill is local NVMe, not NFS.
-  cap_terra_memory(mem_workers = mem_workers, mem_frac = mem_frac, tempdir = scratch_run)
+  ## can far exceed total RAM (the OOM that SIGKILLed concurrent mainSim reps). Lower each
+  ## worker's `memmax` to `mem_frac` * this node's RAM / `mem_workers`, lower GDAL's block
+  ## cache to `gdal_cache_mb`, and point terra's scratch at the fast per-run subdir so any
+  ## spill is local NVMe, not NFS. The memory settings are put back when the run ends.
+  local_memory_caps(
+    mem_workers = mem_workers,
+    mem_frac = mem_frac,
+    gdal_cache_mb = gdal_cache_mb,
+    tempdir = scratch_run
+  )
   on.exit(
     if (!is.null(scratch_run)) try(terra::terraOptions(tempdir = tempdir()), silent = TRUE),
     add = TRUE
@@ -401,12 +427,38 @@ with_run_logging <- function(fn, log_file) {
   )
 }
 
+# Cap terra's memmax (cap_terra_memory()) and GDAL's block cache (cap_gdal_cache()) until `envir`
+# ends, then put back the values they had. Both are process-wide, so without this a crew worker
+# would keep one stage's caps for every stage it ran next.
+local_memory_caps <- function(
+  mem_workers,
+  mem_frac,
+  gdal_cache_mb,
+  tempdir = NULL,
+  envir = parent.frame()
+) {
+  old_memmax <- terra::terraOptions(print = FALSE)$memmax
+  old_cache <- terra::gdalCache()
+  withr::defer(
+    {
+      try(terra::terraOptions(memmax = old_memmax), silent = TRUE)
+      try(terra::gdalCache(old_cache), silent = TRUE)
+    },
+    envir = envir
+  )
+  cap_terra_memory(mem_workers = mem_workers, mem_frac = mem_frac, tempdir = tempdir)
+  cap_gdal_cache(gdal_cache_mb)
+  invisible()
+}
+
 # Bound terra's per-process memory (`memmax`, GB) so that N crew workers sharing a
 # node do not collectively OOM it, and direct terra's scratch to a fast local dir.
 # `mem_workers` is the number of workers sharing the memory node_ram_gb() finds (so it
 # is split among them): the workers on the node, or under a scheduler such as SLURM,
 # the workers in one job; `NULL`/`<= 0`, or an undeterminable node RAM, leaves terra at
-# its defaults. Idempotent; called once per run on the worker.
+# its defaults. Only ever lowers `memmax`: terra's own default (16 GB in terra 1.9-50) is
+# below the share of a large node, e.g. 0.5 * 976 / 15 = 32.5 GB for 15 workers.
+# Idempotent; called once per run on the worker.
 cap_terra_memory <- function(mem_workers, mem_frac = 0.5, tempdir = NULL) {
   if (!is.null(tempdir) && dir.exists(tempdir)) {
     try(terra::terraOptions(tempdir = tempdir), silent = TRUE)
@@ -418,9 +470,36 @@ cap_terra_memory <- function(mem_workers, mem_frac = 0.5, tempdir = NULL) {
   if (is.na(ram_gb)) {
     return(invisible(NULL))
   }
-  memmax <- max(1, mem_frac * ram_gb / mem_workers)
+  memmax <- min(max(1, mem_frac * ram_gb / mem_workers), terra_memmax())
   try(terra::terraOptions(memmax = memmax), silent = TRUE)
   invisible(memmax)
+}
+
+# terra's `memmax` in GB; `Inf` when it has none (terra reports that as -1).
+terra_memmax <- function() {
+  mm <- tryCatch(terra::terraOptions(print = FALSE)$memmax, error = function(e) NULL)
+  if (length(mm) != 1L || is.na(mm) || mm <= 0) Inf else mm
+}
+
+# Lower GDAL's block cache to `mb` MB in this process, never raising it; `NULL` or `Inf` leaves it
+# as it is. GDAL's default is 5% of RAM per process, and a crop of a GeoTIFF stored one full row
+# per block (as the SCANFI rasters are) keeps every row it reads in that cache.
+cap_gdal_cache <- function(mb) {
+  if (is.null(mb) || is.infinite(mb)) {
+    return(invisible(NULL))
+  }
+  current <- terra::gdalCache()
+  if (mb < current) {
+    terra::gdalCache(mb)
+  }
+  invisible(min(mb, current))
+}
+
+check_gdal_cache_mb <- function(x) {
+  if (is.null(x) || (is.numeric(x) && length(x) == 1L && !is.na(x) && x > 0)) {
+    return(invisible(x))
+  }
+  stop("`gdal_cache_mb` must be a single positive number (MB), `Inf`, or `NULL`.", call. = FALSE)
 }
 
 # Total memory (GB) available to this process: the smallest of physical RAM

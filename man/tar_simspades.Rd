@@ -24,6 +24,7 @@ tar_simspades(
   iteration = NULL,
   mem_workers = getOption("SpaDES.targets.mem_workers", NULL),
   mem_frac = getOption("SpaDES.targets.mem_frac", 0.5),
+  gdal_cache_mb = NULL,
   fingerprint = getOption("SpaDES.targets.fingerprint", FALSE),
   fingerprint_modules = NULL,
   .options = list(),
@@ -93,6 +94,11 @@ it. \code{mem_workers} (the number of workers sharing a node) defaults to
 every stage; \code{NULL} leaves terra at its defaults. Resolved at pipeline
 definition time and baked into each stage's command.}
 
+\item{gdal_cache_mb}{Passed to \code{\link[=run_simspades]{run_simspades()}}: the size in MB to which GDAL's
+block cache is lowered for the run. \code{NULL} (default) leaves it out of the
+command, so \code{\link[=run_simspades]{run_simspades()}} reads \code{getOption("SpaDES.targets.gdal_cache_mb", 512)} when the stage runs, and changing the option re-runs nothing. A value
+given here is baked into the stage's command.}
+
 \item{fingerprint}{Whether to make the stage re-run when its code changes.
 \code{FALSE} (default, via \code{getOption("SpaDES.targets.fingerprint", FALSE)})
 leaves the command exactly as before: it names its modules only as strings,
@@ -156,8 +162,8 @@ files via \code{\link[=sim_inputs]{sim_inputs()}} on \code{name$manifest} (passi
 \code{files} dependency), feeding them to their own \code{simInit} through \code{inputs}.
 No \code{simList} ever crosses a target boundary.
 
-\code{setup}, \code{launcher} and \code{renv_profile} enter the command only when set, so a
-stage that leaves them at their defaults keeps the same command.
+\code{setup}, \code{launcher}, \code{renv_profile} and \code{gdal_cache_mb} enter the command only
+when set, so a stage that leaves them at their defaults keeps the same command.
 }
 \examples{
 tl <- tar_simspades("preamble", modules = "LandWeb_preamble")

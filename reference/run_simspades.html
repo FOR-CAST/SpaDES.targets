@@ -6,14 +6,24 @@ directed to out_dir, then returns the manifest of files it wrote via
 extract_outputs() (plus any plain in-memory objects). The simList
 itself is never returned or serialized. During the run, GDAL's write time in
 GeoPackages is fixed, as in write_spatial(), so a re-run on the same data
-writes the same files."><meta property="og:description" content="The worker behind tar_simspades(). Runs SpaDES.core::simInitAndSpades()
+writes the same files, terra's memory limit and GDAL's block cache are capped
+(mem_workers, gdal_cache_mb), and terra writes its temporary files to the
+run's scratch subdirectory (paths$scratchPath). These settings are
+process-wide, so the values they had are put back when the run ends, whether
+it succeeds or fails: a crew worker does not carry one stage's settings into
+the next stage it runs."><meta property="og:description" content="The worker behind tar_simspades(). Runs SpaDES.core::simInitAndSpades()
 under the safe options (with_spades_safe_options()), in this process or in
 an R subprocess (launcher), with this stage's saved outputs (and figures)
 directed to out_dir, then returns the manifest of files it wrote via
 extract_outputs() (plus any plain in-memory objects). The simList
 itself is never returned or serialized. During the run, GDAL's write time in
 GeoPackages is fixed, as in write_spatial(), so a re-run on the same data
-writes the same files."></head><body>
+writes the same files, terra's memory limit and GDAL's block cache are capped
+(mem_workers, gdal_cache_mb), and terra writes its temporary files to the
+run's scratch subdirectory (paths$scratchPath). These settings are
+process-wide, so the values they had are put back when the run ends, whether
+it succeeds or fails: a crew worker does not carry one stage's settings into
+the next stage it runs."></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -21,7 +31,7 @@ writes the same files."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">SpaDES.targets</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.0.9042</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.0.9043</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -55,7 +65,12 @@ directed to <code>out_dir</code>, then returns the manifest of files it wrote vi
 <code><a href="extract_outputs.html">extract_outputs()</a></code> (plus any <code>plain</code> in-memory objects). The <code>simList</code>
 itself is never returned or serialized. During the run, GDAL's write time in
 GeoPackages is fixed, as in <code><a href="write_spatial.html">write_spatial()</a></code>, so a re-run on the same data
-writes the same files.</p>
+writes the same files, terra's memory limit and GDAL's block cache are capped
+(<code>mem_workers</code>, <code>gdal_cache_mb</code>), and terra writes its temporary files to the
+run's scratch subdirectory (<code>paths$scratchPath</code>). These settings are
+process-wide, so the values they had are put back when the run ends, whether
+it succeeds or fails: a crew worker does not carry one stage's settings into
+the next stage it runs.</p>
     </div>
 
     <div class="section level2">
@@ -77,6 +92,7 @@ writes the same files.</p>
 <span>  scratch_retain_days <span class="op">=</span> <span class="fl">7</span>,</span>
 <span>  mem_workers <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  mem_frac <span class="op">=</span> <span class="fl">0.5</span>,</span>
+<span>  gdal_cache_mb <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/options.html" class="external-link">getOption</a></span><span class="op">(</span><span class="st">"SpaDES.targets.gdal_cache_mb"</span>, <span class="fl">512</span><span class="op">)</span>,</span>
 <span>  fingerprint <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  .options <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  setup <span class="op">=</span> <span class="cn">NULL</span>,</span>
@@ -194,8 +210,10 @@ scratch never becomes long-term storage. <code>Inf</code> disables the sweep.</p
 memory, or under a scheduler such as SLURM, sharing one job's memory limit.
 When set, terra's per-process memory is capped at <code>mem_max = mem_frac * (this node's RAM, or the job's limit) / mem_workers</code> GB so that concurrent workers do
 not collectively OOM the node or the job (terra's default <code>memfrac</code> is a
-per-process fraction of RAM with no cross-worker coordination). <code>NULL</code>
-(default) leaves terra at its defaults.</p></dd>
+per-process fraction of RAM with no cross-worker coordination). The cap only
+ever lowers terra's <code>memmax</code>: a lower limit already in place, such as terra's
+own default (16 GB in terra 1.9-50), is kept. <code>NULL</code> (default) leaves terra at
+its defaults.</p></dd>
 
 
 <dt id="arg-mem-frac">mem_frac<a class="anchor" aria-label="anchor" href="#arg-mem-frac"></a></dt>
@@ -203,6 +221,20 @@ per-process fraction of RAM with no cross-worker coordination). <code>NULL</code
 limit) that all its workers' terra memory may collectively use (default 0.5,
 leaving headroom for the OS, non-terra R memory, and co-tenant processes). Only
 used when <code>mem_workers</code> is set.</p></dd>
+
+
+<dt id="arg-gdal-cache-mb">gdal_cache_mb<a class="anchor" aria-label="anchor" href="#arg-gdal-cache-mb"></a></dt>
+<dd><p>Size, in MB, to which GDAL's block cache
+(<code><a href="https://rspatial.github.io/terra/reference/gdal.html" class="external-link">terra::gdalCache()</a></code>) is lowered for the run; a smaller cache already set is
+kept. GDAL's default is 5% of RAM in each process (25-50 GB on a large node),
+and cropping a GeoTIFF stored one full row per block keeps every row the crop
+reads in that cache: in LandWeb, a crop of the Canada-wide SCANFI land cover to
+one study area read 16 GB of rows into it. The cache only holds copies of
+blocks read from files, so its size changes memory use and speed, not
+results. Defaults to <code>getOption("SpaDES.targets.gdal_cache_mb", 512)</code>, read
+when the stage runs, in the process that runs it: set the option where crew
+workers read it, such as the project's <code>.Rprofile</code>. <code>Inf</code> or <code>NULL</code> leaves the
+cache as it is.</p></dd>
 
 
 <dt id="arg-fingerprint">fingerprint<a class="anchor" aria-label="anchor" href="#arg-fingerprint"></a></dt>

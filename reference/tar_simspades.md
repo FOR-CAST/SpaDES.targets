@@ -25,6 +25,7 @@ tar_simspades(
   iteration = NULL,
   mem_workers = getOption("SpaDES.targets.mem_workers", NULL),
   mem_frac = getOption("SpaDES.targets.mem_frac", 0.5),
+  gdal_cache_mb = NULL,
   fingerprint = getOption("SpaDES.targets.fingerprint", FALSE),
   fingerprint_modules = NULL,
   .options = list(),
@@ -142,6 +143,17 @@ tar_simspades(
   defaults. Resolved at pipeline definition time and baked into each
   stage's command.
 
+- gdal_cache_mb:
+
+  Passed to
+  [`run_simspades()`](https://github.com/FOR-CAST/SpaDES.targets/reference/run_simspades.md):
+  the size in MB to which GDAL's block cache is lowered for the run.
+  `NULL` (default) leaves it out of the command, so
+  [`run_simspades()`](https://github.com/FOR-CAST/SpaDES.targets/reference/run_simspades.md)
+  reads `getOption("SpaDES.targets.gdal_cache_mb", 512)` when the stage
+  runs, and changing the option re-runs nothing. A value given here is
+  baked into the stage's command.
+
 - fingerprint:
 
   Whether to make the stage re-run when its code changes. `FALSE`
@@ -227,8 +239,9 @@ on `name$manifest` (passing `name_files` as the `files` dependency),
 feeding them to their own `simInit` through `inputs`. No `simList` ever
 crosses a target boundary.
 
-`setup`, `launcher` and `renv_profile` enter the command only when set,
-so a stage that leaves them at their defaults keeps the same command.
+`setup`, `launcher`, `renv_profile` and `gdal_cache_mb` enter the
+command only when set, so a stage that leaves them at their defaults
+keeps the same command.
 
 ## See also
 

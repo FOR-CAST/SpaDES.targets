@@ -2,6 +2,31 @@
 
 ## SpaDES.targets (development version)
 
+- The terra memory cap
+  [`run_simspades()`](https://github.com/FOR-CAST/SpaDES.targets/reference/run_simspades.md)
+  sets for `mem_workers` (`mem_frac` x RAM / `mem_workers`) now only
+  lowers terra’s `memmax`, never raises it. In LandWeb, mainSim’s 15
+  workers each got 32.5 GB on a 976 GB node, twice terra’s 16 GB
+  default.
+  [`run_simspades()`](https://github.com/FOR-CAST/SpaDES.targets/reference/run_simspades.md)
+  also lowers GDAL’s block cache, which GDAL sizes at 5% of RAM in each
+  process (25-50 GB on LandWeb’s nodes), to 512 MB, or to new
+  `gdal_cache_mb` (default
+  `getOption("SpaDES.targets.gdal_cache_mb", 512)`, read when the stage
+  runs); a smaller cache is kept. A crop of a GeoTIFF stored one full
+  row per block kept every row it read in that cache: cropping the
+  SCANFI land cover to one LandWeb study area peaked at 18.4 GB, against
+  2.9 GB with a 512 MB cache, with the same values and in less time.
+  Both settings, and terra’s temporary-file directory, are now put back
+  to the values they had when the run ends; before, a crew worker kept
+  one stage’s `memmax` for every stage it ran next, and a run with
+  `paths$scratchPath` set reset terra’s temporary-file directory to R’s
+  [`tempdir()`](https://rdrr.io/r/base/tempfile.html), dropping one the
+  worker had set. Stage commands do not change, so no targets re-run:
+  [`tar_simspades()`](https://github.com/FOR-CAST/SpaDES.targets/reference/tar_simspades.md)
+  puts `gdal_cache_mb` into the command only when it is given
+  (0.0.0.9043).
+
 - [`sim_objects()`](https://github.com/FOR-CAST/SpaDES.targets/reference/sim_objects.md)
   and
   [`sim_inputs()`](https://github.com/FOR-CAST/SpaDES.targets/reference/sim_inputs.md)

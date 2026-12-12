@@ -14,7 +14,13 @@ manifest of files it wrote via
 returned or serialized. During the run, GDAL's write time in GeoPackages
 is fixed, as in
 [`write_spatial()`](https://github.com/FOR-CAST/SpaDES.targets/reference/write_spatial.md),
-so a re-run on the same data writes the same files.
+so a re-run on the same data writes the same files, terra's memory limit
+and GDAL's block cache are capped (`mem_workers`, `gdal_cache_mb`), and
+terra writes its temporary files to the run's scratch subdirectory
+(`paths$scratchPath`). These settings are process-wide, so the values
+they had are put back when the run ends, whether it succeeds or fails: a
+crew worker does not carry one stage's settings into the next stage it
+runs.
 
 ## Usage
 
@@ -36,6 +42,7 @@ run_simspades(
   scratch_retain_days = 7,
   mem_workers = NULL,
   mem_frac = 0.5,
+  gdal_cache_mb = getOption("SpaDES.targets.gdal_cache_mb", 512),
   fingerprint = NULL,
   .options = list(),
   setup = NULL,
@@ -165,7 +172,9 @@ run_simspades(
   `mem_max = mem_frac * (this node's RAM, or the job's limit) / mem_workers`
   GB so that concurrent workers do not collectively OOM the node or the
   job (terra's default `memfrac` is a per-process fraction of RAM with
-  no cross-worker coordination). `NULL` (default) leaves terra at its
+  no cross-worker coordination). The cap only ever lowers terra's
+  `memmax`: a lower limit already in place, such as terra's own default
+  (16 GB in terra 1.9-50), is kept. `NULL` (default) leaves terra at its
   defaults.
 
 - mem_frac:
@@ -174,6 +183,22 @@ run_simspades(
   limit) that all its workers' terra memory may collectively use
   (default 0.5, leaving headroom for the OS, non-terra R memory, and
   co-tenant processes). Only used when `mem_workers` is set.
+
+- gdal_cache_mb:
+
+  Size, in MB, to which GDAL's block cache
+  ([`terra::gdalCache()`](https://rspatial.github.io/terra/reference/gdal.html))
+  is lowered for the run; a smaller cache already set is kept. GDAL's
+  default is 5% of RAM in each process (25-50 GB on a large node), and
+  cropping a GeoTIFF stored one full row per block keeps every row the
+  crop reads in that cache: in LandWeb, a crop of the Canada-wide SCANFI
+  land cover to one study area read 16 GB of rows into it. The cache
+  only holds copies of blocks read from files, so its size changes
+  memory use and speed, not results. Defaults to
+  `getOption("SpaDES.targets.gdal_cache_mb", 512)`, read when the stage
+  runs, in the process that runs it: set the option where crew workers
+  read it, such as the project's `.Rprofile`. `Inf` or `NULL` leaves the
+  cache as it is.
 
 - fingerprint:
 

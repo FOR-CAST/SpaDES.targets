@@ -113,7 +113,7 @@
 #' @seealso [run_simspades()], [extract_outputs()], [sim_inputs()]
 #' @export
 #' @examples
-#' tl <- tar_simspades("preamble", modules = "LandWeb_preamble")
+#' tl <- tar_simspades("preamble", modules = "preamble")
 #' length(tl) # primary + companion file target
 tar_simspades <- function(
   name,

@@ -41,7 +41,7 @@ library(SpaDES.targets)
 list(
   tar_simspades(
     "preamble",
-    modules = "LandWeb_preamble",
+    modules = "preamble",
     plain   = c("sppEquiv", "sppColorVect", "speciesParams", "speciesTable"),
     spatial = c("rasterToMatch", "studyArea", "rstFlammable")
   ),

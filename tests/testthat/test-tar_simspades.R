@@ -1,5 +1,5 @@
 test_that("tar_simspades builds a primary target plus a companion file target", {
-  tl <- tar_simspades("preamble", modules = "LandWeb_preamble")
+  tl <- tar_simspades("preamble", modules = "preamble")
 
   expect_length(tl, 2L)
   expect_s3_class(tl[[1]], "tar_target")
@@ -10,7 +10,7 @@ test_that("tar_simspades builds a primary target plus a companion file target", 
 })
 
 test_that("the companion file target depends on the primary's `files`", {
-  tl <- tar_simspades("preamble", modules = "LandWeb_preamble")
+  tl <- tar_simspades("preamble", modules = "preamble")
   expect_true("preamble" %in% tl[[2]]$deps)
 })
 
@@ -32,7 +32,7 @@ test_that("tar_simspades threads objects/inputs/outputs into the primary's deps"
 test_that("tar_simspades threads clean_out_dir into the run_simspades command", {
   cmd <- function(tl) paste(deparse(tl[[1]]$command$expr), collapse = " ")
 
-  expect_match(cmd(tar_simspades("preamble", modules = "LandWeb_preamble")), "clean_out_dir = TRUE")
+  expect_match(cmd(tar_simspades("preamble", modules = "preamble")), "clean_out_dir = TRUE")
   expect_match(
     cmd(tar_simspades("summaries", modules = "NRV_summary", clean_out_dir = FALSE)),
     "clean_out_dir = FALSE"
@@ -40,7 +40,7 @@ test_that("tar_simspades threads clean_out_dir into the run_simspades command", 
 })
 
 test_that("an unbranched stage carries no pattern (byte-identical to before)", {
-  tl <- tar_simspades("preamble", modules = "LandWeb_preamble")
+  tl <- tar_simspades("preamble", modules = "preamble")
   expect_null(tl[[1]]$settings$pattern)
   expect_null(tl[[2]]$settings$pattern)
 })
@@ -92,7 +92,7 @@ test_that("iteration can be overridden on a branched stage", {
 test_that("tar_simspades bakes mem_workers/mem_frac into the run_simspades command", {
   cmd <- paste(
     deparse(
-      tar_simspades("preamble", modules = "LandWeb_preamble", mem_workers = 8L, mem_frac = 0.5)[[
+      tar_simspades("preamble", modules = "preamble", mem_workers = 8L, mem_frac = 0.5)[[
         1
       ]]$command$expr
     ),
@@ -105,7 +105,7 @@ test_that("tar_simspades bakes mem_workers/mem_frac into the run_simspades comma
 test_that("tar_simspades reads the SpaDES.targets.mem_workers option as mem_workers default", {
   withr::local_options(SpaDES.targets.mem_workers = 3L)
   cmd <- paste(
-    deparse(tar_simspades("preamble", modules = "LandWeb_preamble")[[1]]$command$expr),
+    deparse(tar_simspades("preamble", modules = "preamble")[[1]]$command$expr),
     collapse = " "
   )
   expect_match(cmd, "mem_workers = 3")
@@ -114,14 +114,14 @@ test_that("tar_simspades reads the SpaDES.targets.mem_workers option as mem_work
 test_that("tar_simspades bakes log_file into the run_simspades command (NULL by default)", {
   cmd <- function(tl) paste(deparse(tl[[1]]$command$expr), collapse = " ")
 
-  expect_match(cmd(tar_simspades("preamble", modules = "LandWeb_preamble")), "log_file = NULL")
+  expect_match(cmd(tar_simspades("preamble", modules = "preamble")), "log_file = NULL")
   expect_match(
     cmd(tar_simspades(
       "preamble",
-      modules = "LandWeb_preamble",
-      log_file = "outputs/SprayLake/logs/preamble.log"
+      modules = "preamble",
+      log_file = "outputs/studyArea1/logs/preamble.log"
     )),
-    "log_file = \"outputs/SprayLake/logs/preamble.log\""
+    "log_file = \"outputs/studyArea1/logs/preamble.log\""
   )
 })
 
@@ -143,7 +143,7 @@ test_that("tar_simspades splices a quoted (branched) log_file as a per-branch ex
 
 test_that("setup, launcher and renv_profile stay out of the command at their defaults", {
   cmd <- paste(
-    deparse(tar_simspades("preamble", modules = "LandWeb_preamble")[[1]]$command$expr),
+    deparse(tar_simspades("preamble", modules = "preamble")[[1]]$command$expr),
     collapse = " "
   )
   expect_no_match(cmd, "setup|launcher|renv_profile")
@@ -169,7 +169,7 @@ test_that("gdal_cache_mb enters the command only when set, whatever the option s
   ## every stage
   cmd <- function(...) {
     paste(
-      deparse(tar_simspades("preamble", modules = "LandWeb_preamble", ...)[[1]]$command$expr),
+      deparse(tar_simspades("preamble", modules = "preamble", ...)[[1]]$command$expr),
       collapse = " "
     )
   }

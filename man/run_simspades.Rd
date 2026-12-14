@@ -42,7 +42,7 @@ loads file-backed upstream outputs itself; typically built with
 \code{\link[=sim_inputs]{sim_inputs()}} from an upstream manifest. \code{NULL} for none.}
 
 \item{outputs}{A \code{data.frame} passed to \code{simInitAndSpades(outputs =)}
-declaring which objects to save and when (the same mechanism LandWeb uses
+declaring which objects to save and when (the mechanism a pipeline uses
 for per-timestep saves). \code{NULL} to rely solely on module-side saving
 (\code{registerOutputs()} / \code{Plots()}).}
 
@@ -120,7 +120,7 @@ used when \code{mem_workers} is set.}
 (\code{\link[terra:gdalCache]{terra::gdalCache()}}) is lowered for the run; a smaller cache already set is
 kept. GDAL's default is 5\% of RAM in each process (25-50 GB on a large node),
 and cropping a GeoTIFF stored one full row per block keeps every row the crop
-reads in that cache: in LandWeb, a crop of the Canada-wide SCANFI land cover to
+reads in that cache: in one pipeline, a crop of the Canada-wide SCANFI land cover to
 one study area read 16 GB of rows into it. The cache only holds copies of
 blocks read from files, so its size changes memory use and speed, not
 results. Defaults to \code{getOption("SpaDES.targets.gdal_cache_mb", 512)}, read

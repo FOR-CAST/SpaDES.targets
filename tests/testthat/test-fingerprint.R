@@ -7,7 +7,7 @@ write_module <- function(dir, name = "m", extra = "") {
     "defineModule(sim, list(",
     sprintf("  name = \"%s\",", name),
     "  reqdPkgs = list(",
-    "    \"PredictiveEcology/LandWebUtils@development (>= 1.0.3)\",",
+    "    \"PredictiveEcology/LandR@development (>= 1.0.3)\",",
     "    \"terra\",",
     "    \"data.table (>= 1.10)\"",
     "  ),",
@@ -42,7 +42,7 @@ test_that("reqdPkgs are parsed, and nothing else in the metadata is read as a pa
   root <- withr::local_tempdir()
   write_module(root)
   pk <- .module_reqd_pkgs(file.path(root, "m", "m.R"))
-  expect_setequal(pk, c("LandWebUtils", "terra", "data.table"))
+  expect_setequal(pk, c("LandR", "terra", "data.table"))
   expect_false(any(grepl("CA_forest_age", pk)))
 })
 
@@ -219,8 +219,8 @@ test_that("stage_fingerprint() finds each module in whichever modulePath entry h
 
 test_that("tar_simspades() leaves the command byte-identical when fingerprinting is off", {
   withr::local_options(SpaDES.targets.fingerprint = NULL)
-  off <- tar_simspades("preamble", modules = "LandWeb_preamble")
-  explicit <- tar_simspades("preamble", modules = "LandWeb_preamble", fingerprint = FALSE)
+  off <- tar_simspades("preamble", modules = "preamble")
+  explicit <- tar_simspades("preamble", modules = "preamble", fingerprint = FALSE)
   expect_identical(off[[1]]$command$hash, explicit[[1]]$command$hash)
   expect_false(grepl("fingerprint", paste(deparse(off[[1]]$command$expr), collapse = " ")))
 })

@@ -3,7 +3,6 @@ on:
     branches:
       - main
       - development
-      - LandWeb
   pull_request:
     branches:
       - main

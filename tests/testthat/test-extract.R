@@ -48,14 +48,14 @@ test_that("extract_outputs returns an empty manifest for no outputs", {
 })
 
 test_that("extract_outputs re-relativizes a shared-storage path to the project root", {
-  # Mimic LandWeb: project at .../home/LandWeb, a stage writes through an
-  # `outputs` -> .../mnt/LandWeb/outputs shared-NFS symlink, so outputs(sim)
+  # Mimic a project at .../home/proj, a stage writes through an
+  # `outputs` -> .../mnt/proj/outputs shared-NFS symlink, so outputs(sim)
   # records the resolved /mnt path. It must come back project-relative (matching
-  # the deepest shared `LandWeb` component), not an `../..`-into-/mnt escape.
+  # the deepest shared `proj` component), not an `../..`-into-/mnt escape.
   root <- withr::local_tempdir()
-  proj <- file.path(root, "home", "LandWeb")
+  proj <- file.path(root, "home", "proj")
   dir.create(proj, recursive = TRUE)
-  saved <- file.path(root, "mnt", "LandWeb", "outputs", "preamble", "rasterToMatch.tif")
+  saved <- file.path(root, "mnt", "proj", "outputs", "preamble", "rasterToMatch.tif")
   dir.create(dirname(saved), recursive = TRUE)
   file.create(saved)
   om <- data.frame(

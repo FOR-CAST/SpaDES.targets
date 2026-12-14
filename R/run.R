@@ -23,7 +23,7 @@
 #'   loads file-backed upstream outputs itself; typically built with
 #'   [sim_inputs()] from an upstream manifest. `NULL` for none.
 #' @param outputs A `data.frame` passed to `simInitAndSpades(outputs =)`
-#'   declaring which objects to save and when (the same mechanism LandWeb uses
+#'   declaring which objects to save and when (the mechanism a pipeline uses
 #'   for per-timestep saves). `NULL` to rely solely on module-side saving
 #'   (`registerOutputs()` / `Plots()`).
 #' @param loadOrder Optional character vector passed to
@@ -89,7 +89,7 @@
 #'   ([terra::gdalCache()]) is lowered for the run; a smaller cache already set is
 #'   kept. GDAL's default is 5% of RAM in each process (25-50 GB on a large node),
 #'   and cropping a GeoTIFF stored one full row per block keeps every row the crop
-#'   reads in that cache: in LandWeb, a crop of the Canada-wide SCANFI land cover to
+#'   reads in that cache: in one pipeline, a crop of the Canada-wide SCANFI land cover to
 #'   one study area read 16 GB of rows into it. The cache only holds copies of
 #'   blocks read from files, so its size changes memory use and speed, not
 #'   results. Defaults to `getOption("SpaDES.targets.gdal_cache_mb", 512)`, read
@@ -276,7 +276,7 @@ run_simspades <- function(
 # name. do.call() writes each argument's value into the call it builds, so the values stay on the
 # call stack for the whole run, and code that records sys.calls() copies them: parallelly stores
 # sys.calls() on every cluster node, and future names a new cluster by serializing it, so a module
-# that starts N workers serializes the stage's inputs N times. In LandWeb, 8 plot workers over a
+# that starts N workers serializes the stage's inputs N times. In one pipeline, 8 plot workers over a
 # stage's 211 MiB of reporting polygons passed 2 GiB, and tools::md5sum() stopped with "long
 # vectors not supported yet". Here the call holds only names, bound in a new environment.
 call_by_name <- function(fun, args, envir = parent.frame()) {
@@ -376,7 +376,7 @@ init_run_log <- function(log_file) {
 # With a project-relative `log_file` the handler's `cat()` then resolves under the *extraction*
 # directory, fails with "cannot open the connection", and -- because the error is raised inside a
 # calling handler, which truncates the handler stack -- takes out the caller's own `tryCatch()`
-# with it. In LandWeb that killed the extraction mid-write and left a 1.88 GB shapefile truncated,
+# with it. In one pipeline, that killed the extraction mid-write and left a 1.88 GB shapefile truncated,
 # while the traceback write failed the same way and hid the cause. Resolving once, here, makes the
 # run logger immune to any callee's working directory. Same reasoning as `resolve_input_files()`.
 run_log_siblings <- function(log_file) {

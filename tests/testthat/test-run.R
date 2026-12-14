@@ -668,7 +668,7 @@ test_that("run log paths are absolute, so a callee's setwd() cannot break loggin
   ## extraction and signals cli progress messages from inside that window, so a project-relative
   ## log path resolved under the extraction dir and cat() died with "cannot open the connection"
   ## -- from inside the message handler, which truncates the handler stack and takes out the
-  ## caller's own tryCatch() too. In LandWeb that left a 1.88 GB shapefile truncated.
+  ## caller's own tryCatch() too. In one pipeline, that left a 1.88 GB shapefile truncated.
   sib <- run_log_siblings(file.path("outputs", "sa", "logs", "run.log"))
 
   expect_true(fs::is_absolute_path(sib$log))

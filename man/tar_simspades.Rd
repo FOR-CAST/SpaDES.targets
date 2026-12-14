@@ -166,7 +166,7 @@ No \code{simList} ever crosses a target boundary.
 when set, so a stage that leaves them at their defaults keeps the same command.
 }
 \examples{
-tl <- tar_simspades("preamble", modules = "LandWeb_preamble")
+tl <- tar_simspades("preamble", modules = "preamble")
 length(tl) # primary + companion file target
 }
 \seealso{

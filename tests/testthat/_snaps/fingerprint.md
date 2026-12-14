@@ -25,5 +25,5 @@
           times = list(start = 0, end = 1), paths = list(modulePath = "modules"), 
           plain = character(0), out_dir = "outputs/s", clean_out_dir = TRUE, 
           seed = NULL, log_file = NULL, mem_workers = NULL, mem_frac = 0.5, 
-          .options = list(), fingerprint = c(`module:m` = "md5:c39d02e4b6076c176918f662bf201fd6")))
+          .options = list(), fingerprint = c(`module:m` = "md5:80eea2a59d37b11119a7651baa1059ca")))
 

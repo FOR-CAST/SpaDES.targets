@@ -17,6 +17,20 @@ test_that("spades_safe_options keeps spread() and spread2() on the R implementat
   })
 })
 
+test_that("spades_safe_options keeps simInit() from building studyArea from studyAreaReporting", {
+  expect_identical(spades_safe_options()$spades.studyAreaFromReporting, FALSE)
+  expect_identical(spades_safe_options(strict = TRUE)$spades.studyAreaFromReporting, FALSE)
+  withr::with_options(list(spades.studyAreaFromReporting = TRUE), {
+    with_spades_safe_options(expect_identical(getOption("spades.studyAreaFromReporting"), FALSE))
+    expect_identical(getOption("spades.studyAreaFromReporting"), TRUE)
+  })
+})
+
+test_that("spades.studyAreaFromReporting is the name SpaDES.core reads", {
+  skip_if_not_installed("SpaDES.core", "3.3.0.9003")
+  expect_true("spades.studyAreaFromReporting" %in% names(SpaDES.core::spadesOptions()))
+})
+
 test_that("spades_safe_options keeps spatial reads terra-first (live option names)", {
   opts <- spades_safe_options()
   expect_identical(opts$reproducible.rasterRead, "terra::rast") # live successor of useTerra

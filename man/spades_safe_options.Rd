@@ -36,13 +36,23 @@ behaviours. In particular it:
 (\code{spades.useSpreadCpp = FALSE}). Their C++ path returns every cell as
 \code{"inactive"}, so a spread a module resumes from its \code{"activeSource"} cells,
 as scfm's fire spread does, would stop without an error.
+\item keeps \code{simInit()} from building \code{studyArea} from \code{studyAreaReporting}
+(\code{spades.studyAreaFromReporting = FALSE}; read by SpaDES.core 3.3.0.9003
+and later). Otherwise, once a module declares \code{.studyAreaExpectsBuffer}, a
+stage given \code{studyAreaReporting} without \code{studyArea} gets a \code{studyArea}
+buffered by the largest declared width, clipped to the modules'
+\code{spatialExtent} and dissolved to one feature; with the option off,
+\code{studyArea} is left to the caller or the stage's modules. A stage that is
+given \code{studyArea} is not affected either way, and
+SpaDES.core's check that a given \code{studyArea} covers \code{studyAreaReporting}
+plus the buffer stays on (\code{spades.verboseStudyArea = 0} turns it off).
 }
 
 This is the single place that encodes the option "firewall" -- the one
 adapter that absorbs upstream option renames/removals (e.g. the dev-version
 renames \code{spades.allowSequentialCaching} -> \code{spades.cacheChaining} and
 \code{reproducible.useTerra} -> \code{reproducible.rasterRead}, both handled here).
-Audited against \code{SpaDES.core} 3.2.1.9043 / \code{reproducible} 3.2.1.9073 /
+Audited against \code{SpaDES.core} 3.3.0.9003 / \code{reproducible} 3.2.1.9073 /
 \code{SpaDES.tools} 2.1.3.9014; audit it again on each dev bump.
 
 Not set here (left to the caller / per run): \code{reproducible.leaveOnDisk}

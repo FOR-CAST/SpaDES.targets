@@ -17,12 +17,22 @@
 #'   (`spades.useSpreadCpp = FALSE`). Their C++ path returns every cell as
 #'   `"inactive"`, so a spread a module resumes from its `"activeSource"` cells,
 #'   as scfm's fire spread does, would stop without an error.
+#' * keeps `simInit()` from building `studyArea` from `studyAreaReporting`
+#'   (`spades.studyAreaFromReporting = FALSE`; read by SpaDES.core 3.3.0.9003
+#'   and later). Otherwise, once a module declares `.studyAreaExpectsBuffer`, a
+#'   stage given `studyAreaReporting` without `studyArea` gets a `studyArea`
+#'   buffered by the largest declared width, clipped to the modules'
+#'   `spatialExtent` and dissolved to one feature; with the option off,
+#'   `studyArea` is left to the caller or the stage's modules. A stage that is
+#'   given `studyArea` is not affected either way, and
+#'   SpaDES.core's check that a given `studyArea` covers `studyAreaReporting`
+#'   plus the buffer stays on (`spades.verboseStudyArea = 0` turns it off).
 #'
 #' This is the single place that encodes the option "firewall" -- the one
 #' adapter that absorbs upstream option renames/removals (e.g. the dev-version
 #' renames `spades.allowSequentialCaching` -> `spades.cacheChaining` and
 #' `reproducible.useTerra` -> `reproducible.rasterRead`, both handled here).
-#' Audited against `SpaDES.core` 3.2.1.9043 / `reproducible` 3.2.1.9073 /
+#' Audited against `SpaDES.core` 3.3.0.9003 / `reproducible` 3.2.1.9073 /
 #' `SpaDES.tools` 2.1.3.9014; audit it again on each dev bump.
 #'
 #' Not set here (left to the caller / per run): `reproducible.leaveOnDisk`
@@ -65,6 +75,9 @@ spades_safe_options <- function(strict = FALSE) {
     ## simulation -- spread()/spread2() stay on the R implementation: the C++ path returns every
     ## cell "inactive", so a spread resumed from "activeSource" cells (scfm) would stop silently
     spades.useSpreadCpp = FALSE,
+    ## study area -- studyArea is the caller's or the modules' to make; simInit() never builds
+    ## it from studyAreaReporting (SpaDES.core >= 3.3.0.9003 reads this; earlier versions ignore it)
+    spades.studyAreaFromReporting = FALSE,
     ## spatial -- terra-first. useTerra was renamed to rasterRead in dev; set both
     ## for cross-version safety (consumers pin different reproducible dev SHAs).
     reproducible.useTerra = TRUE,

@@ -46,6 +46,19 @@ buffered by the largest declared width, clipped to the modules'
 given \code{studyArea} is not affected either way, and
 SpaDES.core's check that a given \code{studyArea} covers \code{studyAreaReporting}
 plus the buffer stays on (\code{spades.verboseStudyArea = 0} turns it off).
+\item sends downloads under an honest user agent (\code{reproducible.useragent}): the
+caller's own, if they set one, otherwise
+\code{"R/<version> reproducible (+https://github.com/PredictiveEcology/reproducible)"}.
+forestInputs' \code{withBrowserUserAgent()}, which LandR's NRCan readers also
+use, swaps in a web browser's user agent only when the option is unset or
+reproducible's default, so it leaves this one alone. NRCan's newer download
+host refuses a \code{.tif} or \code{.zip} request without a browser's user agent (HTTP
+403), so such a download fails, unless the code that asked for it catches
+the error (forestInputs takes a failed download of CanLaD's next-year file
+to mean it is not published yet); files already on disk are still read.
+With \code{launcher = "callr"}, \code{objects} is evaluated before these options are
+set, and the caller's own user agent counts only if it is set in the
+subprocess (its \code{.Rprofile}) or passed in \code{.options}.
 }
 
 This is the single place that encodes the option "firewall" -- the one
@@ -53,7 +66,8 @@ adapter that absorbs upstream option renames/removals (e.g. the dev-version
 renames \code{spades.allowSequentialCaching} -> \code{spades.cacheChaining} and
 \code{reproducible.useTerra} -> \code{reproducible.rasterRead}, both handled here).
 Audited against \code{SpaDES.core} 3.3.0.9003 / \code{reproducible} 3.2.1.9073 /
-\code{SpaDES.tools} 2.1.3.9014; audit it again on each dev bump.
+\code{SpaDES.tools} 2.1.3.9014 (\code{reproducible.useragent} against \code{reproducible}
+3.3.0.9002); audit it again on each dev bump.
 
 Not set here (left to the caller / per run): \code{reproducible.leaveOnDisk}
 (keep its \code{TRUE} default, but pin terra scratch + \code{memfrac} and always

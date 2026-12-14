@@ -23,6 +23,10 @@ The value of \code{code}, invisibly if \code{code} is invisible.
 \description{
 Temporarily sets \code{\link[=spades_safe_options]{spades_safe_options()}} (optionally merged with \code{.options})
 for the duration of \code{code}, restoring the previous options afterwards.
+Require, reproducible, SpaDES.tools and SpaDES.core, where installed, are
+loaded first, so the defaults they set for these options when they load are
+what is restored. A package that first loaded during \code{code} would otherwise
+leave those options unset afterwards, for whatever runs next in the process.
 }
 \examples{
 with_spades_safe_options(getOption("reproducible.useCache"))

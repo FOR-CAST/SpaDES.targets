@@ -27,13 +27,27 @@
 #'   given `studyArea` is not affected either way, and
 #'   SpaDES.core's check that a given `studyArea` covers `studyAreaReporting`
 #'   plus the buffer stays on (`spades.verboseStudyArea = 0` turns it off).
+#' * sends downloads under an honest user agent (`reproducible.useragent`): the
+#'   caller's own, if they set one, otherwise
+#'   `"R/<version> reproducible (+https://github.com/PredictiveEcology/reproducible)"`.
+#'   forestInputs' `withBrowserUserAgent()`, which LandR's NRCan readers also
+#'   use, swaps in a web browser's user agent only when the option is unset or
+#'   reproducible's default, so it leaves this one alone. NRCan's newer download
+#'   host refuses a `.tif` or `.zip` request without a browser's user agent (HTTP
+#'   403), so such a download fails, unless the code that asked for it catches
+#'   the error (forestInputs takes a failed download of CanLaD's next-year file
+#'   to mean it is not published yet); files already on disk are still read.
+#'   With `launcher = "callr"`, `objects` is evaluated before these options are
+#'   set, and the caller's own user agent counts only if it is set in the
+#'   subprocess (its `.Rprofile`) or passed in `.options`.
 #'
 #' This is the single place that encodes the option "firewall" -- the one
 #' adapter that absorbs upstream option renames/removals (e.g. the dev-version
 #' renames `spades.allowSequentialCaching` -> `spades.cacheChaining` and
 #' `reproducible.useTerra` -> `reproducible.rasterRead`, both handled here).
 #' Audited against `SpaDES.core` 3.3.0.9003 / `reproducible` 3.2.1.9073 /
-#' `SpaDES.tools` 2.1.3.9014; audit it again on each dev bump.
+#' `SpaDES.tools` 2.1.3.9014 (`reproducible.useragent` against `reproducible`
+#' 3.3.0.9002); audit it again on each dev bump.
 #'
 #' Not set here (left to the caller / per run): `reproducible.leaveOnDisk`
 #' (keep its `TRUE` default, but pin terra scratch + `memfrac` and always
@@ -78,6 +92,8 @@ spades_safe_options <- function(strict = FALSE) {
     ## study area -- studyArea is the caller's or the modules' to make; simInit() never builds
     ## it from studyAreaReporting (SpaDES.core >= 3.3.0.9003 reads this; earlier versions ignore it)
     spades.studyAreaFromReporting = FALSE,
+    ## downloads -- never under a browser's name: forestInputs replaces only reproducible's default
+    reproducible.useragent = .honest_useragent(),
     ## spatial -- terra-first. useTerra was renamed to rasterRead in dev; set both
     ## for cross-version safety (consumers pin different reproducible dev SHAs).
     reproducible.useTerra = TRUE,
@@ -95,6 +111,10 @@ spades_safe_options <- function(strict = FALSE) {
 #'
 #' Temporarily sets [spades_safe_options()] (optionally merged with `.options`)
 #' for the duration of `code`, restoring the previous options afterwards.
+#' Require, reproducible, SpaDES.tools and SpaDES.core, where installed, are
+#' loaded first, so the defaults they set for these options when they load are
+#' what is restored. A package that first loaded during `code` would otherwise
+#' leave those options unset afterwards, for whatever runs next in the process.
 #'
 #' @param code Code to evaluate.
 #' @param .options A named `list` of extra options to merge over (and override)
@@ -105,6 +125,35 @@ spades_safe_options <- function(strict = FALSE) {
 #' @examples
 #' with_spades_safe_options(getOption("reproducible.useCache"))
 with_spades_safe_options <- function(code, .options = list(), strict = FALSE) {
+  ## loaded before withr takes its snapshot: a package that first loads inside `code` keeps the values
+  ## set here (it sets only unset options), and withr would then remove them on exit
+  for (pkg in .firewall_packages) {
+    requireNamespace(pkg, quietly = TRUE)
+  }
   opts <- utils::modifyList(spades_safe_options(strict = strict), .options)
   withr::with_options(opts, code)
+}
+
+## The packages whose options spades_safe_options() sets
+.firewall_packages <- c("Require", "reproducible", "SpaDES.tools", "SpaDES.core")
+
+## The caller's user agent for downloads if they set one (one non-empty string); otherwise an honest
+## one. Never NULL or reproducible's default, which forestInputs' withBrowserUserAgent() replaces
+## with a browser's.
+.honest_useragent <- function() {
+  ua <- getOption("reproducible.useragent")
+  if (
+    !is.character(ua) ||
+      length(ua) != 1L ||
+      is.na(ua) ||
+      !nzchar(ua) ||
+      identical(ua, "https://github.com/PredictiveEcology/reproducible")
+  ) {
+    ua <- paste0(
+      "R/",
+      getRversion(),
+      " reproducible (+https://github.com/PredictiveEcology/reproducible)"
+    )
+  }
+  ua
 }

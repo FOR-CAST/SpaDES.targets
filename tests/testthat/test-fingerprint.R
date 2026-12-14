@@ -363,7 +363,8 @@ test_that("fingerprint_modules = NULL leaves the stage command byte-identical", 
 test_that("a fingerprinted stage's command is unchanged from 0.0.0.9026", {
   ## Recorded before fingerprint_modules existed. A stage whose command changes re-runs, so a
   ## new argument must leave the command of every stage that does not use it as it was.
-  ## Windows writes CRLF, which changes the module md5 in the command.
+  ## Windows writes CRLF, which changes the module md5 in the command. The md5 alone was updated
+  ## at 0.0.0.9044, when a package name in write_module()'s fixture text changed.
   skip_on_os("windows")
   withr::local_dir(withr::local_tempdir())
   withr::local_options(SpaDES.targets.fingerprint_packages = "none")

@@ -31,6 +31,54 @@ test_that("spades.studyAreaFromReporting is the name SpaDES.core reads", {
   expect_true("spades.studyAreaFromReporting" %in% names(SpaDES.core::spadesOptions()))
 })
 
+test_that("spades_safe_options sends an honest user agent, keeping the caller's own", {
+  honest <- "^R/[0-9.]+ reproducible \\(\\+https://github\\.com/PredictiveEcology/reproducible\\)$"
+  withr::with_options(list(reproducible.useragent = NULL), {
+    expect_match(spades_safe_options()$reproducible.useragent, honest)
+  })
+  ## reproducible's default is what forestInputs replaces with a browser's: not kept
+  withr::with_options(
+    list(reproducible.useragent = "https://github.com/PredictiveEcology/reproducible"),
+    {
+      expect_match(spades_safe_options()$reproducible.useragent, honest)
+      with_spades_safe_options(expect_match(getOption("reproducible.useragent"), honest))
+      expect_identical(
+        getOption("reproducible.useragent"),
+        "https://github.com/PredictiveEcology/reproducible"
+      )
+    }
+  )
+  withr::with_options(list(reproducible.useragent = "my-client/1.0"), {
+    expect_identical(spades_safe_options()$reproducible.useragent, "my-client/1.0")
+  })
+  ## anything but one non-empty string is replaced, not kept
+  for (bad in list(c("a", "b"), NA_character_, "", 1)) {
+    withr::with_options(list(reproducible.useragent = bad), {
+      expect_match(spades_safe_options()$reproducible.useragent, honest)
+    })
+  }
+})
+
+test_that("with_spades_safe_options leaves the defaults of a package first loaded inside it", {
+  skip_if_not_installed("callr")
+  skip_if_not_installed("reproducible")
+  ## the subprocess loads SpaDES.targets from the library, so this needs the package installed
+  skip_if(!nzchar(Sys.getenv("_R_CHECK_PACKAGE_NAME_")), "needs the installed package")
+  got <- callr::r(function() {
+    loadNamespace("SpaDES.targets")
+    before <- "reproducible" %in% loadedNamespaces()
+    SpaDES.targets::with_spades_safe_options(loadNamespace("reproducible"))
+    list(
+      before = before,
+      after = getOption("reproducible.useCache"),
+      default = reproducible::reproducibleOptions()[["reproducible.useCache"]]
+    )
+  })
+  expect_false(got$before) # else the test proves nothing
+  expect_false(is.null(got$after))
+  expect_identical(got$after, got$default)
+})
+
 test_that("spades_safe_options keeps spatial reads terra-first (live option names)", {
   opts <- spades_safe_options()
   expect_identical(opts$reproducible.rasterRead, "terra::rast") # live successor of useTerra

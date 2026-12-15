@@ -31,7 +31,7 @@ the next stage it runs."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">SpaDES.targets</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.0.9043</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.0.9045</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -124,7 +124,7 @@ loads file-backed upstream outputs itself; typically built with
 
 <dt id="arg-outputs">outputs<a class="anchor" aria-label="anchor" href="#arg-outputs"></a></dt>
 <dd><p>A <code>data.frame</code> passed to <code>simInitAndSpades(outputs =)</code>
-declaring which objects to save and when (the same mechanism LandWeb uses
+declaring which objects to save and when (the mechanism a pipeline uses
 for per-timestep saves). <code>NULL</code> to rely solely on module-side saving
 (<code>registerOutputs()</code> / <code>Plots()</code>).</p></dd>
 
@@ -228,7 +228,7 @@ used when <code>mem_workers</code> is set.</p></dd>
 (<code><a href="https://rspatial.github.io/terra/reference/gdal.html" class="external-link">terra::gdalCache()</a></code>) is lowered for the run; a smaller cache already set is
 kept. GDAL's default is 5% of RAM in each process (25-50 GB on a large node),
 and cropping a GeoTIFF stored one full row per block keeps every row the crop
-reads in that cache: in LandWeb, a crop of the Canada-wide SCANFI land cover to
+reads in that cache: in one pipeline, a crop of the Canada-wide SCANFI land cover to
 one study area read 16 GB of rows into it. The cache only holds copies of
 blocks read from files, so its size changes memory use and speed, not
 results. Defaults to <code>getOption("SpaDES.targets.gdal_cache_mb", 512)</code>, read

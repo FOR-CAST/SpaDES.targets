@@ -252,7 +252,7 @@ keeps the same command.
 ## Examples
 
 ``` r
-tl <- tar_simspades("preamble", modules = "LandWeb_preamble")
+tl <- tar_simspades("preamble", modules = "preamble")
 length(tl) # primary + companion file target
 #> [1] 2
 ```

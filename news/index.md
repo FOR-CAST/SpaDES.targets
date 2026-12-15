@@ -2,24 +2,70 @@
 
 ## SpaDES.targets (development version)
 
+- [`with_spades_safe_options()`](https://github.com/FOR-CAST/SpaDES.targets/reference/with_spades_safe_options.md)
+  loads Require, reproducible, SpaDES.tools and SpaDES.core (those
+  installed) before it sets the safe options. A package that first
+  loaded inside it kept the values set there, since a package sets only
+  options that are not set yet, and withr removed them when it returned,
+  leaving them unset for whatever ran next in the process.
+  [`run_simspades()`](https://github.com/FOR-CAST/SpaDES.targets/reference/run_simspades.md)
+  already loaded SpaDES.core, and with it reproducible and Require,
+  before that point, so in a stage this affected only SpaDES.tools’
+  `spades.useSpreadCpp`, when a module first loaded SpaDES.tools, and
+  SpaDES.tools reads that option with
+  [`isTRUE()`](https://rdrr.io/r/base/Logic.html), so unset behaved as
+  its default `FALSE`. Stage commands do not change, so no targets
+  re-run (0.0.0.9045).
+
+- [`spades_safe_options()`](https://github.com/FOR-CAST/SpaDES.targets/reference/spades_safe_options.md)
+  sets `reproducible.useragent` to the caller’s own user agent if they
+  set one, otherwise to
+  `"R/<version> reproducible (+https://github.com/PredictiveEcology/reproducible)"`,
+  so a stage’s downloads are not sent under a web browser’s name unless
+  the caller chooses one. forestInputs’ `withBrowserUserAgent()`
+  (PredictiveEcology/forestInputs#9), which LandR’s NRCan readers use
+  since PredictiveEcology/LandR#306, swaps in a browser’s user agent
+  only when the option is unset or reproducible’s default. NRCan’s newer
+  download host refuses a `.tif` or `.zip` request without a browser’s
+  user agent (HTTP 403), so such a download now fails, unless the code
+  that asked for it catches the error (forestInputs takes a failed
+  download of CanLaD’s next-year file to mean it is not published yet);
+  files already on disk are still read. With `launcher = "callr"`,
+  `objects` is evaluated before the safe options are set. Stage commands
+  do not change, so no targets re-run (0.0.0.9045).
+
+- [`spades_safe_options()`](https://github.com/FOR-CAST/SpaDES.targets/reference/spades_safe_options.md)
+  sets `spades.studyAreaFromReporting = FALSE`, so `simInit()` in a
+  stage never builds `studyArea` from `studyAreaReporting`. From
+  SpaDES.core 3.3.0.9003 (PredictiveEcology/SpaDES.core#551), once a
+  module declares `.studyAreaExpectsBuffer`, a stage given
+  `studyAreaReporting` without `studyArea` would otherwise get a
+  `studyArea` buffered by the largest declared width, clipped to the
+  modules’ `spatialExtent` and dissolved to one feature; with the option
+  off, `studyArea` is left to the caller or the stage’s modules, as
+  before. Stages given `studyArea` are not affected, SpaDES.core’s check
+  that a given `studyArea` covers `studyAreaReporting` plus the buffer
+  stays on, and earlier SpaDES.core versions ignore the option. Stage
+  commands do not change, so no targets re-run (0.0.0.9044).
+
 - The terra memory cap
   [`run_simspades()`](https://github.com/FOR-CAST/SpaDES.targets/reference/run_simspades.md)
   sets for `mem_workers` (`mem_frac` x RAM / `mem_workers`) now only
-  lowers terra’s `memmax`, never raises it. In LandWeb, mainSim’s 15
-  workers each got 32.5 GB on a 976 GB node, twice terra’s 16 GB
-  default.
+  lowers terra’s `memmax`, never raises it. In one pipeline, a
+  simulation stage’s 15 workers each got 32.5 GB on a 976 GB node, twice
+  terra’s 16 GB default.
   [`run_simspades()`](https://github.com/FOR-CAST/SpaDES.targets/reference/run_simspades.md)
   also lowers GDAL’s block cache, which GDAL sizes at 5% of RAM in each
-  process (25-50 GB on LandWeb’s nodes), to 512 MB, or to new
+  process (25-50 GB on 0.5-1 TB nodes), to 512 MB, or to new
   `gdal_cache_mb` (default
   `getOption("SpaDES.targets.gdal_cache_mb", 512)`, read when the stage
   runs); a smaller cache is kept. A crop of a GeoTIFF stored one full
   row per block kept every row it read in that cache: cropping the
-  SCANFI land cover to one LandWeb study area peaked at 18.4 GB, against
-  2.9 GB with a 512 MB cache, with the same values and in less time.
-  Both settings, and terra’s temporary-file directory, are now put back
-  to the values they had when the run ends; before, a crew worker kept
-  one stage’s `memmax` for every stage it ran next, and a run with
+  SCANFI land cover to one study area peaked at 18.4 GB, against 2.9 GB
+  with a 512 MB cache, with the same values and in less time. Both
+  settings, and terra’s temporary-file directory, are now put back to
+  the values they had when the run ends; before, a crew worker kept one
+  stage’s `memmax` for every stage it ran next, and a run with
   `paths$scratchPath` set reset terra’s temporary-file directory to R’s
   [`tempdir()`](https://rdrr.io/r/base/tempfile.html), dropping one the
   worker had set. Stage commands do not change, so no targets re-run:
@@ -75,11 +121,11 @@
   2000-01-01 unless already set), only while they run. GDAL stamped the
   time of writing into `gpkg_contents`, so the same layer written twice
   gave two different files, and a stage that re-ran on unchanged data
-  outdated every stage downstream of its `*_files` target. In LandWeb a
-  re-run of the preamble or data preparation re-ran about 23 hours of
-  downstream stages. Stage commands do not change; files written before
-  this carry their old dates, so each stage’s next run writes different
-  bytes once (0.0.0.9037).
+  outdated every stage downstream of its `*_files` target. In one
+  pipeline, a re-run of the preamble or data preparation re-ran about 23
+  hours of downstream stages. Stage commands do not change; files
+  written before this carry their old dates, so each stage’s next run
+  writes different bytes once (0.0.0.9037).
 
 - [`run_simspades()`](https://github.com/FOR-CAST/SpaDES.targets/reference/run_simspades.md)
   passes its arguments to `simInitAndSpades()` by name, not by value,
@@ -92,10 +138,10 @@
   cluster node, and future names a new cluster by serializing it, so a
   module that started a
   [`future::multisession`](https://future.futureverse.org/reference/multisession.html)
-  plan serialized the stage’s inputs once per worker. In LandWeb, the
-  NRV summary of the study area with the largest reporting polygons (211
-  MiB) failed after 18 hours, when it started 8 plot workers, with “long
-  vectors not supported yet” from
+  plan serialized the stage’s inputs once per worker. In one pipeline,
+  the NRV summary of the study area with the largest reporting polygons
+  (211 MiB) failed after 18 hours, when it started 8 plot workers, with
+  “long vectors not supported yet” from
   [`tools::md5sum()`](https://rdrr.io/r/tools/md5sum.html). Stage
   commands do not change, so no targets re-run (0.0.0.9036).
 
@@ -149,7 +195,7 @@
   module’s own `.useCache`, and a default that names events
   (e.g. `c(".inputObjects", "init")`) makes `simInit()` stop with
   “argument is of length zero” on SpaDES.core 3.2.1.9040 and later
-  (PredictiveEcology/SpaDES.core#506). In LandWeb this stopped the
+  (PredictiveEcology/SpaDES.core#506). In one pipeline, this stopped the
   growth-curve stage; its `.inputObjects` had also taken 12.5 minutes
   through the cache-chaining setup, against 8 seconds with caching off.
   A value the caller sets is kept. Only stages run through
@@ -194,10 +240,10 @@
   “Field creation failed for: FID”; an integer `FID` field was taken as
   the key, dropped from the fields, and failed on repeated values. A
   shapefile written with no fields carries a dummy `FID` field that
-  terra reads back as numeric. In LandWeb, the data-preparation stage
-  reads the study area from the preamble’s earlier shapefile output, and
-  would have stopped when saving it as a GeoPackage. A field named `FID`
-  is now kept as it was (0.0.0.9028).
+  terra reads back as numeric. In one pipeline, the data-preparation
+  stage reads the study area from the preamble’s earlier shapefile
+  output, and would have stopped when saving it as a GeoPackage. A field
+  named `FID` is now kept as it was (0.0.0.9028).
 
 - [`tar_simspades()`](https://github.com/FOR-CAST/SpaDES.targets/reference/tar_simspades.md)
   gains `fingerprint_modules`, and
@@ -205,14 +251,14 @@
   `extra_modules`: modules whose code a stage depends on without running
   them itself, such as a module that one of the stage’s modules runs
   nested inside it. With `fingerprint = TRUE`, their code and the
-  packages in their `reqdPkgs` join the stage’s fingerprint. In LandWeb,
-  the `Biomass_speciesFactorial` and `Biomass_borealDataPrep` stages
-  each run `Biomass_core` internally, so a change to `Biomass_core`
-  alone left both stages up to date with results from the old code. Each
-  module named this way must be found in the module path, so a misspelt
-  name stops the pipeline from being defined rather than never changing.
-  Stages that do not use the argument keep the same command
-  (0.0.0.9027).
+  packages in their `reqdPkgs` join the stage’s fingerprint. In one
+  pipeline, the `Biomass_speciesFactorial` and `Biomass_borealDataPrep`
+  stages each run `Biomass_core` internally, so a change to
+  `Biomass_core` alone left both stages up to date with results from the
+  old code. Each module named this way must be found in the module path,
+  so a misspelt name stops the pipeline from being defined rather than
+  never changing. Stages that do not use the argument keep the same
+  command (0.0.0.9027).
 
 - [`sim_objects()`](https://github.com/FOR-CAST/SpaDES.targets/reference/sim_objects.md)
   and
@@ -269,8 +315,8 @@
   now identifies a module that is its own git checkout by the content of
   its tracked files, leaving out documentation, instead of by its
   commit. Any commit changed the commit, so a CI job that only rebuilt a
-  module’s `.Rmd` manual re-ran every stage using that module. In
-  LandWeb, one such commit to the data-preparation module would have
+  module’s `.Rmd` manual re-ran every stage using that module. In one
+  pipeline, one such commit to the data-preparation module would have
   re-run the whole pipeline. Files under `figures/`, `tests/`, `docs/`
   and `.github/`, `.Rmd`/`.md`/`.qmd`/`.html`/`.bib`/`.tex`/`.css` and
   image files, and a few repository config files are now left out; every
@@ -331,8 +377,8 @@
   under the *extraction* directory and failed with “cannot open the
   connection”. Because that error is raised inside a calling handler,
   which truncates the handler stack, it also took out the caller’s own
-  [`tryCatch()`](https://rdrr.io/r/base/conditions.html) – in LandWeb
-  killing an extraction mid-write, leaving a 1.88 GB shapefile
+  [`tryCatch()`](https://rdrr.io/r/base/conditions.html) – in one
+  pipeline killing an extraction mid-write, leaving a 1.88 GB shapefile
   truncated, while the traceback write failed identically and hid the
   cause. Resolving once, at the single point where the three paths are
   constructed, makes the run logger immune to any callee’s working
@@ -517,9 +563,9 @@
   `sf`/`sfc` objects: when `sf` is installed,
   [`terra::writeVector()`](https://rspatial.github.io/terra/reference/writeVector.html)
   methods coercing `sf`/`sfc` to `SpatVector` are registered on load, so
-  the terra-first save path works for not-yet-converted modules
-  (e.g. `LandWeb_preamble`); a bridge, unused once a module emits
-  `SpatVector` directly.
+  the terra-first save path works for not-yet-converted modules (e.g. a
+  preamble module); a bridge, unused once a module emits `SpatVector`
+  directly.
 
 - [`run_simspades()`](https://github.com/FOR-CAST/SpaDES.targets/reference/run_simspades.md)
   gains `objects`, `inputs`, and `outputs` arguments mapping directly

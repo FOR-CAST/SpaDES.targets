@@ -88,9 +88,9 @@ every project commit.
 
 Package names are read by parsing each module's `<module>.R` file and
 taking the strings in its `reqdPkgs` argument, so specifications such as
-`"PredictiveEcology/LandWebUtils@development (>= 1.0.3)"` resolve to
-`LandWebUtils`. Only `reqdPkgs` is read, not other metadata that happens
-to hold `a/b`-shaped strings (such as file-path parameter defaults).
+`"PredictiveEcology/LandR@development (>= 1.0.3)"` resolve to `LandR`.
+Only `reqdPkgs` is read, not other metadata that happens to hold
+`a/b`-shaped strings (such as file-path parameter defaults).
 
 Any change to the returned vector changes the stage's command, including
 a comment-only change to a module's code. That is deliberate: a false
@@ -106,6 +106,6 @@ type not on it counts as code.
 
 ``` r
 if (FALSE) { # \dontrun{
-stage_fingerprint("LandWeb_preamble", modulePath = "modules")
+stage_fingerprint("preamble", modulePath = "modules")
 } # }
 ```

@@ -48,13 +48,41 @@ A named `list` of options suitable for
   `"activeSource"` cells, as scfm's fire spread does, would stop without
   an error.
 
+- keeps `simInit()` from building `studyArea` from `studyAreaReporting`
+  (`spades.studyAreaFromReporting = FALSE`; read by SpaDES.core
+  3.3.0.9003 and later). Otherwise, once a module declares
+  `.studyAreaExpectsBuffer`, a stage given `studyAreaReporting` without
+  `studyArea` gets a `studyArea` buffered by the largest declared width,
+  clipped to the modules' `spatialExtent` and dissolved to one feature;
+  with the option off, `studyArea` is left to the caller or the stage's
+  modules. A stage that is given `studyArea` is not affected either way,
+  and SpaDES.core's check that a given `studyArea` covers
+  `studyAreaReporting` plus the buffer stays on
+  (`spades.verboseStudyArea = 0` turns it off).
+
+- sends downloads under an honest user agent (`reproducible.useragent`):
+  the caller's own, if they set one, otherwise
+  `"R/<version> reproducible (+https://github.com/PredictiveEcology/reproducible)"`.
+  forestInputs' `withBrowserUserAgent()`, which LandR's NRCan readers
+  also use, swaps in a web browser's user agent only when the option is
+  unset or reproducible's default, so it leaves this one alone. NRCan's
+  newer download host refuses a `.tif` or `.zip` request without a
+  browser's user agent (HTTP 403), so such a download fails, unless the
+  code that asked for it catches the error (forestInputs takes a failed
+  download of CanLaD's next-year file to mean it is not published yet);
+  files already on disk are still read. With `launcher = "callr"`,
+  `objects` is evaluated before these options are set, and the caller's
+  own user agent counts only if it is set in the subprocess (its
+  `.Rprofile`) or passed in `.options`.
+
 This is the single place that encodes the option "firewall" – the one
 adapter that absorbs upstream option renames/removals (e.g. the
 dev-version renames `spades.allowSequentialCaching` -\>
 `spades.cacheChaining` and `reproducible.useTerra` -\>
 `reproducible.rasterRead`, both handled here). Audited against
-`SpaDES.core` 3.2.1.9043 / `reproducible` 3.2.1.9073 / `SpaDES.tools`
-2.1.3.9014; audit it again on each dev bump.
+`SpaDES.core` 3.3.0.9003 / `reproducible` 3.2.1.9073 / `SpaDES.tools`
+2.1.3.9014 (`reproducible.useragent` against `reproducible` 3.3.0.9002);
+audit it again on each dev bump.
 
 Not set here (left to the caller / per run): `reproducible.leaveOnDisk`
 (keep its `TRUE` default, but pin terra scratch + `memfrac` and always
@@ -67,7 +95,7 @@ the Google Drive download knobs (`reproducible.gdriveNoAuth` /
 
 ``` r
 str(spades_safe_options())
-#> List of 22
+#> List of 24
 #>  $ Require.install                       : logi FALSE
 #>  $ spades.useRequire                     : logi FALSE
 #>  $ spades.cacheChaining                  : logi FALSE
@@ -83,6 +111,8 @@ str(spades_safe_options())
 #>  $ reproducible.interactiveOnDownloadFail: logi FALSE
 #>  $ reproducible.objSize                  : logi FALSE
 #>  $ spades.useSpreadCpp                   : logi FALSE
+#>  $ spades.studyAreaFromReporting         : logi FALSE
+#>  $ reproducible.useragent                : chr "R/4.6.2 reproducible (+https://github.com/PredictiveEcology/reproducible)"
 #>  $ reproducible.useTerra                 : logi TRUE
 #>  $ reproducible.rasterRead               : chr "terra::rast"
 #>  $ reproducible.shapefileRead            : chr "terra::vect"
@@ -91,7 +121,7 @@ str(spades_safe_options())
 #>  $ spades.testMemoryLeaks                : logi FALSE
 #>  $ spades.keepCompleted                  : logi FALSE
 str(spades_safe_options(strict = TRUE))
-#> List of 22
+#> List of 24
 #>  $ Require.install                       : logi FALSE
 #>  $ spades.useRequire                     : logi FALSE
 #>  $ spades.cacheChaining                  : logi FALSE
@@ -107,6 +137,8 @@ str(spades_safe_options(strict = TRUE))
 #>  $ reproducible.interactiveOnDownloadFail: logi FALSE
 #>  $ reproducible.objSize                  : logi FALSE
 #>  $ spades.useSpreadCpp                   : logi FALSE
+#>  $ spades.studyAreaFromReporting         : logi FALSE
+#>  $ reproducible.useragent                : chr "R/4.6.2 reproducible (+https://github.com/PredictiveEcology/reproducible)"
 #>  $ reproducible.useTerra                 : logi TRUE
 #>  $ reproducible.rasterRead               : chr "terra::rast"
 #>  $ reproducible.shapefileRead            : chr "terra::vect"

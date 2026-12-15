@@ -3,7 +3,11 @@
 Temporarily sets
 [`spades_safe_options()`](https://github.com/FOR-CAST/SpaDES.targets/reference/spades_safe_options.md)
 (optionally merged with `.options`) for the duration of `code`,
-restoring the previous options afterwards.
+restoring the previous options afterwards. Require, reproducible,
+SpaDES.tools and SpaDES.core, where installed, are loaded first, so the
+defaults they set for these options when they load are what is restored.
+A package that first loaded during `code` would otherwise leave those
+options unset afterwards, for whatever runs next in the process.
 
 ## Usage
 

@@ -75,7 +75,7 @@ run_simspades(
 - outputs:
 
   A `data.frame` passed to `simInitAndSpades(outputs =)` declaring which
-  objects to save and when (the same mechanism LandWeb uses for
+  objects to save and when (the mechanism a pipeline uses for
   per-timestep saves). `NULL` to rely solely on module-side saving
   (`registerOutputs()` / `Plots()`).
 
@@ -191,9 +191,9 @@ run_simspades(
   is lowered for the run; a smaller cache already set is kept. GDAL's
   default is 5% of RAM in each process (25-50 GB on a large node), and
   cropping a GeoTIFF stored one full row per block keeps every row the
-  crop reads in that cache: in LandWeb, a crop of the Canada-wide SCANFI
-  land cover to one study area read 16 GB of rows into it. The cache
-  only holds copies of blocks read from files, so its size changes
+  crop reads in that cache: in one pipeline, a crop of the Canada-wide
+  SCANFI land cover to one study area read 16 GB of rows into it. The
+  cache only holds copies of blocks read from files, so its size changes
   memory use and speed, not results. Defaults to
   `getOption("SpaDES.targets.gdal_cache_mb", 512)`, read when the stage
   runs, in the process that runs it: set the option where crew workers

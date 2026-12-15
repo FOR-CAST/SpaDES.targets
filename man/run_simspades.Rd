@@ -132,7 +132,10 @@ cache as it is.}
 \code{\link[=stage_fingerprint]{stage_fingerprint()}} here so that \code{targets}, which hashes the command, re-runs
 the stage when its module code or companion packages change.}
 
-\item{.options}{Extra options merged over \code{\link[=spades_safe_options]{spades_safe_options()}}.}
+\item{.options}{Extra options merged over \code{\link[=spades_safe_options]{spades_safe_options()}}. The
+package each name belongs to is loaded before they are set, so a package
+that reads its own option while loading does not see the value given here
+(see \code{\link[=with_spades_safe_options]{with_spades_safe_options()}}).}
 
 \item{setup}{A function, or \code{NULL}, called with no arguments in the process
 that runs the simulation, after the safe options are set and before the

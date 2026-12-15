@@ -99,7 +99,10 @@
 #' @param fingerprint Not used by the run. [tar_simspades()] places the stage's
 #'   [stage_fingerprint()] here so that `targets`, which hashes the command, re-runs
 #'   the stage when its module code or companion packages change.
-#' @param .options Extra options merged over [spades_safe_options()].
+#' @param .options Extra options merged over [spades_safe_options()]. The
+#'   package each name belongs to is loaded before they are set, so a package
+#'   that reads its own option while loading does not see the value given here
+#'   (see [with_spades_safe_options()]).
 #' @param setup A function, or `NULL`, called with no arguments in the process
 #'   that runs the simulation, after the safe options are set and before the
 #'   seed and `simInit()`. For session state that cannot be passed as an object,

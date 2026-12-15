@@ -113,8 +113,14 @@ spades_safe_options <- function(strict = FALSE) {
 #' for the duration of `code`, restoring the previous options afterwards.
 #' Require, reproducible, SpaDES.tools and SpaDES.core, where installed, are
 #' loaded first, so the defaults they set for these options when they load are
-#' what is restored. A package that first loaded during `code` would otherwise
-#' leave those options unset afterwards, for whatever runs next in the process.
+#' what is restored. So is the installed package each `.options` name belongs
+#' to: the longest part of the name before a dot that names one (`LandR` for
+#' `LandR.verbose`, `crew.ssh` for `crew.ssh.nodes`). A package that first
+#' loaded during `code` would otherwise leave those options unset afterwards,
+#' for whatever runs next in the process. An option named otherwise (e.g.
+#' `datatable.verbose`, set by data.table) is not covered. These packages load
+#' before `.options` is set, so a package that reads its own option while it
+#' loads sees the value from outside the run, not the one in `.options`.
 #'
 #' @param code Code to evaluate.
 #' @param .options A named `list` of extra options to merge over (and override)
@@ -127,7 +133,7 @@ spades_safe_options <- function(strict = FALSE) {
 with_spades_safe_options <- function(code, .options = list(), strict = FALSE) {
   ## loaded before withr takes its snapshot: a package that first loads inside `code` keeps the values
   ## set here (it sets only unset options), and withr would then remove them on exit
-  for (pkg in .firewall_packages) {
+  for (pkg in c(.firewall_packages, .option_packages(names(.options)))) {
     requireNamespace(pkg, quietly = TRUE)
   }
   opts <- utils::modifyList(spades_safe_options(strict = strict), .options)
@@ -136,6 +142,27 @@ with_spades_safe_options <- function(code, .options = list(), strict = FALSE) {
 
 ## The packages whose options spades_safe_options() sets
 .firewall_packages <- c("Require", "reproducible", "SpaDES.tools", "SpaDES.core")
+
+## The installed package each option name belongs to: the longest part of the name before a dot
+## that names an installed package (`crew.ssh` for `crew.ssh.nodes`); none for a name like `.foo`
+.option_packages <- function(optionNames) {
+  pkgs <- vapply(
+    as.character(optionNames),
+    function(nm) {
+      parts <- strsplit(nm, ".", fixed = TRUE)[[1L]]
+      for (k in rev(seq_len(max(length(parts) - 1L, 0L)))) {
+        p <- paste(parts[seq_len(k)], collapse = ".")
+        if (nzchar(p) && nzchar(system.file(package = p))) {
+          return(p)
+        }
+      }
+      NA_character_
+    },
+    character(1),
+    USE.NAMES = FALSE
+  )
+  unique(pkgs[!is.na(pkgs)])
+}
 
 ## The caller's user agent for downloads if they set one (one non-empty string); otherwise an honest
 ## one. Never NULL or reproducible's default, which forestInputs' withBrowserUserAgent() replaces

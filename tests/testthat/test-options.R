@@ -79,6 +79,63 @@ test_that("with_spades_safe_options leaves the defaults of a package first loade
   expect_identical(got$after, got$default)
 })
 
+test_that("with_spades_safe_options leaves the defaults of a package named in .options", {
+  skip_if_not_installed("callr")
+  skip_if(!nzchar(Sys.getenv("_R_CHECK_PACKAGE_NAME_")), "needs the installed package")
+  ## a package that sets its option's default when it loads, as packages do
+  src <- file.path(withr::local_tempdir(), "optpkg")
+  dir.create(file.path(src, "R"), recursive = TRUE)
+  writeLines(
+    c(
+      "Package: optpkg",
+      "Version: 0.0.1",
+      "Title: Test",
+      "Description: Test package.",
+      "License: GPL-3",
+      "Author: A B",
+      "Maintainer: A B <a@b.c>"
+    ),
+    file.path(src, "DESCRIPTION")
+  )
+  writeLines("", file.path(src, "NAMESPACE"))
+  writeLines(
+    ".onLoad <- function(libname, pkgname) if (is.null(getOption('optpkg.flag'))) options(optpkg.flag = 'default')",
+    file.path(src, "R", "zzz.R")
+  )
+  lib <- withr::local_tempdir()
+  callr::rcmd("INSTALL", c("--no-test-load", "-l", lib, src), fail_on_status = TRUE)
+  got <- callr::r(
+    function(lib) {
+      .libPaths(c(lib, .libPaths()))
+      loadNamespace("SpaDES.targets")
+      before <- "optpkg" %in% loadedNamespaces()
+      inside <- SpaDES.targets::with_spades_safe_options(
+        {
+          loadNamespace("optpkg")
+          getOption("optpkg.flag")
+        },
+        .options = list(optpkg.flag = "set")
+      )
+      list(before = before, inside = inside, after = getOption("optpkg.flag"))
+    },
+    args = list(lib = lib)
+  )
+  expect_false(got$before) # else the test proves nothing
+  expect_identical(got$inside, "set")
+  expect_identical(got$after, "default")
+})
+
+test_that(".option_packages names the installed package each option belongs to", {
+  expect_identical(.option_packages(NULL), character(0))
+  ## no dot, a leading dot, an empty name, no such package: none
+  expect_identical(.option_packages(c("nodot", ".plots", "", "notapackage.x")), character(0))
+  expect_identical(.option_packages(c("withr.a", "withr.b")), "withr")
+  ## the longest prefix that names an installed package
+  skip_if_not_installed("data.table")
+  expect_identical(.option_packages("data.table.verbose"), "data.table")
+  expect_identical(.option_packages("datatable.verbose"), character(0))
+})
+
 test_that("spades_safe_options keeps spatial reads terra-first (live option names)", {
   opts <- spades_safe_options()
   expect_identical(opts$reproducible.rasterRead, "terra::rast") # live successor of useTerra

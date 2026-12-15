@@ -25,8 +25,14 @@ Temporarily sets \code{\link[=spades_safe_options]{spades_safe_options()}} (opti
 for the duration of \code{code}, restoring the previous options afterwards.
 Require, reproducible, SpaDES.tools and SpaDES.core, where installed, are
 loaded first, so the defaults they set for these options when they load are
-what is restored. A package that first loaded during \code{code} would otherwise
-leave those options unset afterwards, for whatever runs next in the process.
+what is restored. So is the installed package each \code{.options} name belongs
+to: the longest part of the name before a dot that names one (\code{LandR} for
+\code{LandR.verbose}, \code{crew.ssh} for \code{crew.ssh.nodes}). A package that first
+loaded during \code{code} would otherwise leave those options unset afterwards,
+for whatever runs next in the process. An option named otherwise (e.g.
+\code{datatable.verbose}, set by data.table) is not covered. These packages load
+before \code{.options} is set, so a package that reads its own option while it
+loads sees the value from outside the run, not the one in \code{.options}.
 }
 \examples{
 with_spades_safe_options(getOption("reproducible.useCache"))

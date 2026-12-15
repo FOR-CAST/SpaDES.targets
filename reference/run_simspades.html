@@ -31,7 +31,7 @@ the next stage it runs."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">SpaDES.targets</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.0.9045</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.0.9046</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -244,7 +244,10 @@ the stage when its module code or companion packages change.</p></dd>
 
 
 <dt id="arg--options">.options<a class="anchor" aria-label="anchor" href="#arg--options"></a></dt>
-<dd><p>Extra options merged over <code><a href="spades_safe_options.html">spades_safe_options()</a></code>.</p></dd>
+<dd><p>Extra options merged over <code><a href="spades_safe_options.html">spades_safe_options()</a></code>. The
+package each name belongs to is loaded before they are set, so a package
+that reads its own option while loading does not see the value given here
+(see <code><a href="with_spades_safe_options.html">with_spades_safe_options()</a></code>).</p></dd>
 
 
 <dt id="arg-setup">setup<a class="anchor" aria-label="anchor" href="#arg-setup"></a></dt>

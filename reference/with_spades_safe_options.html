@@ -3,13 +3,25 @@
 for the duration of code, restoring the previous options afterwards.
 Require, reproducible, SpaDES.tools and SpaDES.core, where installed, are
 loaded first, so the defaults they set for these options when they load are
-what is restored. A package that first loaded during code would otherwise
-leave those options unset afterwards, for whatever runs next in the process."><meta property="og:description" content="Temporarily sets spades_safe_options() (optionally merged with .options)
+what is restored. So is the installed package each .options name belongs
+to: the longest part of the name before a dot that names one (LandR for
+LandR.verbose, crew.ssh for crew.ssh.nodes). A package that first
+loaded during code would otherwise leave those options unset afterwards,
+for whatever runs next in the process. An option named otherwise (e.g.
+datatable.verbose, set by data.table) is not covered. These packages load
+before .options is set, so a package that reads its own option while it
+loads sees the value from outside the run, not the one in .options."><meta property="og:description" content="Temporarily sets spades_safe_options() (optionally merged with .options)
 for the duration of code, restoring the previous options afterwards.
 Require, reproducible, SpaDES.tools and SpaDES.core, where installed, are
 loaded first, so the defaults they set for these options when they load are
-what is restored. A package that first loaded during code would otherwise
-leave those options unset afterwards, for whatever runs next in the process."></head><body>
+what is restored. So is the installed package each .options name belongs
+to: the longest part of the name before a dot that names one (LandR for
+LandR.verbose, crew.ssh for crew.ssh.nodes). A package that first
+loaded during code would otherwise leave those options unset afterwards,
+for whatever runs next in the process. An option named otherwise (e.g.
+datatable.verbose, set by data.table) is not covered. These packages load
+before .options is set, so a package that reads its own option while it
+loads sees the value from outside the run, not the one in .options."></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -17,7 +29,7 @@ leave those options unset afterwards, for whatever runs next in the process."></
 
     <a class="navbar-brand me-2" href="../index.html">SpaDES.targets</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.0.9045</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.0.9046</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -48,8 +60,14 @@ leave those options unset afterwards, for whatever runs next in the process."></
 for the duration of <code>code</code>, restoring the previous options afterwards.
 Require, reproducible, SpaDES.tools and SpaDES.core, where installed, are
 loaded first, so the defaults they set for these options when they load are
-what is restored. A package that first loaded during <code>code</code> would otherwise
-leave those options unset afterwards, for whatever runs next in the process.</p>
+what is restored. So is the installed package each <code>.options</code> name belongs
+to: the longest part of the name before a dot that names one (<code>LandR</code> for
+<code>LandR.verbose</code>, <code>crew.ssh</code> for <code>crew.ssh.nodes</code>). A package that first
+loaded during <code>code</code> would otherwise leave those options unset afterwards,
+for whatever runs next in the process. An option named otherwise (e.g.
+<code>datatable.verbose</code>, set by data.table) is not covered. These packages load
+before <code>.options</code> is set, so a package that reads its own option while it
+loads sees the value from outside the run, not the one in <code>.options</code>.</p>
     </div>
 
     <div class="section level2">

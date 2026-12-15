@@ -2,6 +2,21 @@
 
 ## SpaDES.targets (development version)
 
+- [`with_spades_safe_options()`](https://github.com/FOR-CAST/SpaDES.targets/reference/with_spades_safe_options.md),
+  and so `run_simspades(.options = )`, also loads, before it sets the
+  options, the installed package each `.options` name belongs to: the
+  longest part of the name before a dot that names one (`LandR` for
+  `LandR.verbose`, `crew.ssh` for `crew.ssh.nodes`). Such a package that
+  first loaded during the run kept the value given in `.options`, and
+  withr then removed it when the run ended, leaving the option unset for
+  whatever ran next in the process instead of at the package’s default.
+  An option named otherwise (e.g. `datatable.verbose`) is not covered.
+  Because these packages now load before `.options` is set, a package
+  that reads its own option while it loads (e.g. rgl’s `rgl.useNULL`)
+  sees the value from outside the run, not the one in `.options`; set
+  such an option before the run instead. Stage commands do not change,
+  so no targets re-run (0.0.0.9046).
+
 - [`with_spades_safe_options()`](https://github.com/FOR-CAST/SpaDES.targets/reference/with_spades_safe_options.md)
   loads Require, reproducible, SpaDES.tools and SpaDES.core (those
   installed) before it sets the safe options. A package that first

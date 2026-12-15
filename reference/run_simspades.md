@@ -213,6 +213,10 @@ run_simspades(
 
   Extra options merged over
   [`spades_safe_options()`](https://github.com/FOR-CAST/SpaDES.targets/reference/spades_safe_options.md).
+  The package each name belongs to is loaded before they are set, so a
+  package that reads its own option while loading does not see the value
+  given here (see
+  [`with_spades_safe_options()`](https://github.com/FOR-CAST/SpaDES.targets/reference/with_spades_safe_options.md)).
 
 - setup:
 
